@@ -214,6 +214,7 @@ interface BashExecutionMessage {
   cancelled: boolean;
   truncated: boolean;
   fullOutputPath?: string;
+  fullOutputError?: string; // 输出被截断时，完整输出无法保存的原因
   excludeFromContext?: boolean;
   timestamp: number;
 }

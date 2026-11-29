@@ -80,13 +80,12 @@ const powershellTool = createPowerShellTool(cwd, {
 
 | 变量                          | 说明                                                                                                                                                                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PI_CODING_AGENT_DIR`         | 覆盖配置目录；默认是 `~/.pi/agent`                                                                                                                                                                      |
+| `PI_CODING_AGENT_DIR`         | 覆盖配置目录；默认是 `~/.pi/agent`；会被 `--agent-dir` 覆盖                                                                                                                                             |
 | `PI_CODING_AGENT_SESSION_DIR` | 覆盖会话存储；会被 `--session-dir` 覆盖                                                                                                                                                                 |
 | `PI_PACKAGE_DIR`              | 覆盖包目录，对 Nix/Guix store 路径有用                                                                                                                                                                  |
-| `PI_OFFLINE`                  | 禁用自动网络活动，包括模型目录刷新                                                                                                                                                                      |
-| `PI_SKIP_VERSION_CHECK`       | 禁用向 `pi.dev` 请求最新版本                                                                                                                                                                            |
+| `PI_OFFLINE`                  | 禁用启动时发往 `pi.dev` 的自动网络请求，包括最新版本检查和模型目录刷新                                                                                                                                  |
+| `PI_SKIP_VERSION_CHECK`       | 在交互启动时禁用向 `pi.dev` 检查最新版本（不会停止模型目录刷新）                                                                                                                                        |
 | `PI_SELF_UPDATE_COMMAND`      | `pi update` 用来更新 Pi 自身的命令，按空白拆分，占位符为 `{packageName}`、`{version}` 和 `{installSpec}`。优先级高于 `selfUpdateCommand` 设置。见[自定义更新命令](cli.md#custom-update-command)         |
-| `PI_TELEMETRY`                | 覆盖安装/更新遥测和 Provider 归属 header：`1`/`true`/`yes` 或 `0`/`false`/`no`                                                                                                                          |
 | `PI_CODEMODE_MAX_WORKERS`     | 一个进程内所有会话同时存活的 codemode worker 上限；默认 `2`。每个 worker 的脚本最多可用 256 MB。一个进程跑多个会话（例如进程内子代理）时再提高它。更多脚本会等待空闲 worker。见 [Codemode](codemode.md) |
 | `PI_CACHE_RETENTION`          | 设为 `long`，在受支持处启用延长的 Provider Prompt 缓存                                                                                                                                                  |
 | `PI_SHARE_VIEWER_URL`         | 覆盖 `/share` 使用的基础 URL                                                                                                                                                                            |
@@ -96,6 +95,7 @@ const powershellTool = createPowerShellTool(cwd, {
 | `PI_CLIPBOARD_OSC52`          | 设为 `1` 时，在写入本地剪贴板后也通过 OSC 52 把复制的文本发送到终端，就像 Pi 经 SSH 时那样。当远程客户端没有 SSH 变量地连接 Pi 时使用它，例如从另一台机器接入的多路复用器或远程 IDE 守护进程            |
 | `PI_HYPERLINKS`               | 用 `1`、`0` 或 `auto` 覆盖 OSC 8 超链接检测                                                                                                                                                             |
 | `PI_PROGRAM_STATUS`           | 覆盖 OSC 7501 程序状态检测：`1` 总是上报，`0` 从不上报；否则 Pi 只在终端确认支持后上报。见[终端设置](terminal-setup.md#program-status)                                                                  |
+| `OSC7577_TOKEN`               | 由支持 OSC 7577 程序恢复的终端设置，不是由你设置。Pi 报告如何恢复会话，并从它启动的每个进程的环境中移除该变量。见[终端设置](terminal-setup.md#program-resume)                                           |
 | `PI_IMAGE_PROTOCOL`           | 用 `kitty`、`iterm2`、`none` 或 `auto` 覆盖内联图片检测                                                                                                                                                 |
 | `PI_TRUE_COLOR`               | 用 `1`、`0` 或 `auto` 覆盖 truecolor 检测                                                                                                                                                               |
 | `PI_TUI_ESC_TIMEOUT`          | 单独的 ESC 被当作 Escape 之前的等待时长（毫秒）；SSH 下默认为 `100`，其他情况为 `10`。如果 Alt 键输入被误读为 Escape，请增大它                                                                          |

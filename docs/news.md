@@ -2,6 +2,240 @@
 
 > Pi Coding Agent 及其子包的版本发布记录。
 
+## v1.7.0（2026-11-27）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **[终端会话恢复](/docs/latest/terminal-setup#program-resume)** – 兼容的终端可以在重启后重新打开当前 pi 会话，并保留原来的配置目录、工具限制和指令。
+- **[codemode 中的图片生成](/docs/latest/codemode#generate-images)** – 用 Radius 生成图片，或在使用 OpenRouter 图片模型时设置宽高比和尺寸。
+- **GitHub Copilot Prompt 缓存** – 在支持的 Claude 5.x 和 GPT-6 模型上改变 thinking 级别会保留 Prompt 缓存。支持的 Claude 5.x 模型在工具变化时也会保留缓存，Copilot 的 Claude 模型支持[缓存预热](/docs/latest/settings#model-and-thinking)。
+
+不兼容变更
+
+- 移除了新安装和更新时的遥测上报（`/api/report-install`）、`enableInstallTelemetry` 设置（`SettingsManager.getEnableInstallTelemetry()` / `setEnableInstallTelemetry()`）以及 `PI_TELEMETRY`。
+
+新增
+
+- 通过 [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume) 添加了程序恢复：在设置了 `OSC7577_TOKEN` 的终端里，交互模式会为当前会话报告 `pi --session <id>`，终端重启后可以把它带回来。pi 会从它启动的每个进程的环境中移除该 token。详见[终端设置](/docs/latest/terminal-setup#program-resume)。
+- 为 codemode 的 `models.generateImages()` 添加了可选的第三个参数 `{ aspectRatio, size }`。
+- 添加了 `--agent-dir <dir>`，即 `PI_CODING_AGENT_DIR` 的命令行形式。pi 在退出时打印、以及通过 OSC 7577 报告的恢复命令，在配置目录不是 `~/.pi/agent` 时现在会带上它。否则，用 `PI_CODING_AGENT_DIR` 启动的会话会带着默认目录的设置和认证回来：终端恢复命令时没有 pi 启动时的环境。这适用于每个项目单独保留一份 pi 配置的场景，例如一个 shell 函数为某一目录树设置 `PI_CODING_AGENT_DIR`。恢复程序的终端（例如 Rex）需要一条信任更长命令的规则；详见[终端设置](/docs/latest/terminal-setup#program-resume)。
+- OSC 7577 恢复命令现在会按输入原样重复 pi 启动时的限制和资源标志（`--tools`、`--no-extensions`、`-e`、`--skill`、`--system-prompt` 等），因此终端不能用别的工具或指令、甚至更多权限来恢复会话。退出时打印的命令不变。终端规则必须信任每一种标志组合；详见[终端设置](/docs/latest/terminal-setup#program-resume)。
+- 为 [codemode](/docs/latest/codemode#generate-images) 添加了 Radius 图片生成。Radius 的图片模型和分类器模型现在既出现在内置目录中，也通过 Provider 发现列出。
+
+变更
+
+- `cloudflare-workers-ai` 和 `cloudflare-ai-gateway` 的默认模型现在是 `@cf/zai-org/glm-5.3`，因为 Cloudflare 弃用了 Workers AI 的 Kimi K2.6 和 K2.7 Code。
+- 将 `ant-ling` 的默认模型从已退役的 `Ring-2.6-1T` 改为 `Ling-3.1-flash`。现有 `models.json` 仍可把 `thinkingFormat: "ant-ling"` 当作 `"deepseek"` 的已弃用别名（[#11800](https://github.com/earendil-works/pi/pull/11800) 由 [@lvisei](https://github.com/lvisei) 贡献）。
+- 在 Qwen Token Plan Individual 上用 `qwen4-max` 替换了已退役的 `qwen4-max-preview`。
+- 在支持的 Claude 5.x 和 GPT-6 模型上改变 thinking 级别、或在支持的 Claude 5.x 模型上改变工具时，保留 GitHub Copilot 的 Prompt 缓存。Copilot 的 Claude 模型现在支持缓存预热，GPT-5.3 Codex 和 MAI-Code 会在对话中途收到系统消息并使其生效（[#12316](https://github.com/earendil-works/pi/issues/12316)）。
+
+修复
+
+- 修复了 `/llama` 的 "Download model" 在查询看起来像 `owner/repository`、用户用方向键移动了选择时，下载输入的文本而不是高亮结果的问题（[#12465](https://github.com/earendil-works/pi/issues/12465)）。
+- 修复了快捷键提示写错绑定或写死某个键的问题：扩展编辑器和会话重命名现在使用 `tui.input.submit`，`/hotkeys` 用 `tui.select.cancel` 表示取消自动补全，设置子菜单、`/config` 选择器、会话选择器和全屏复制设置会跟随重映射的键。
+- 修复了 Windows 上控制台 Ctrl+Break 结束 pi 时不恢复终端，使 shell 留在备用屏幕、鼠标报告被输入到提示符的问题。同一控制台里的子进程也可以发送 Ctrl+Break。pi 现在会正常关闭（[#12133](https://github.com/earendil-works/pi/issues/12133)）。
+- 修复了 print、JSON 和 RPC 模式不报告无效 `models.json` 的问题，因此 `"contextWindow": "32000"` 这类笔误只会显示为 `Model "..." not found` 或 `No API key found`。`createAgentSessionServices()` 现在把该错误作为 `diagnostics` 里的警告返回，因此每种模式和 SDK 运行时都会报告；交互模式把它显示为警告而不是错误，如 [#12522](https://github.com/earendil-works/pi/issues/12522) 所报告（[#12523](https://github.com/earendil-works/pi/pull/12523) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 `app.message.followUp`（Alt+Enter）忽略打开的自动补全菜单、把半截文本排进队列的问题。它现在像 Enter 一样应用选中的建议：补全后的命令名会入队，其他补全则插入而不入队。
+- 修复了运行 `!` 命令时显示错误取消快捷键的问题。提示现在使用配置的 `app.interrupt` 键（[#12518](https://github.com/earendil-works/pi/pull/12518) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 `!!` 命令计入上下文估算、尽管模型从未看到它们的问题。大段输出不再提前触发压缩，也不会挤占最近的历史（[#12513](https://github.com/earendil-works/pi/issues/12513)）。
+- 修复了 Kitty 图片在 Konsole 中消失，以及常规模式下追加的图片超出屏幕底部时清屏并清除回滚的问题（[#12548](https://github.com/earendil-works/pi/issues/12548)）。
+- 修复了 Amazon Bedrock 的 Kimi K3.1 和 GLM 5.3 忽略所选 thinking 级别的问题（[#12462](https://github.com/earendil-works/pi/issues/12462)）。Kimi K3 和 K3.1 也不再把先前的 reasoning 发回 Bedrock，否则后续轮次可能失败。
+- 修复了使用 `openai-completions` 的 GitHub Copilot 模型在轮次之间丢失 reasoning 状态的问题（[#12418](https://github.com/earendil-works/pi/issues/12418)）。
+- 修复了 codemode 图片生成把失败的 OpenRouter 响应报告为成功的问题。图片和分类器用量在有报告时现在包含 reasoning Token；图片用量区分图片输出 Token，OpenRouter 费用使用报告的总额，或在估算时使用模型的图片输出费率。
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+新增
+
+- 为 `bedrock-converse-stream` API 添加了 `compat.supportsReasoningReplay`。设为 `false` 时，不再把先前助手消息中的 reasoning 发回去。
+- 为 `ImagesOptions` 添加了 `aspectRatio` 和 `size`，由 `openrouter-images` 转发给 OpenRouter 的 `image_config`。
+- 添加了 `pi-image` API（`POST <baseUrl>/image`），图片模型的通用协议，类似于 `pi-messages` 和 `pi-decision`。
+- 为 `radius` Provider 添加了图片模型支持：把 `/v1/config` 的 `images[]` 解析为 `ImageModel<"pi-image">`，离线时持久化并恢复，并接入 `generateImages()`。
+- 把公开 `/v1/config` 中的 Radius 分类器和图片模型加入生成的静态目录。
+- 添加了 `Usage.imageOutput`，即作为 `output` 子集的图片输出 Token。`openrouter-images` 从 `completion_tokens_details.image_tokens` 设置它，`pi-image` 和 `pi-decision` 会把它透传。Provider 不报告这一拆分时保持 undefined。
+- 添加了 `cost.imageOutput`，即生成图片的模型的图片输出费率。`calculateCost()` 按该费率计价 `usage.imageOutput` Token，其余输出按 `cost.output`；没有 Provider 的拆分时，全部输出使用图片费率。未设置时仍按 `cost.output` 计价全部输出。
+
+变更
+
+- Ant Ling 现在发送 `thinking.type`，因此可以关闭 thinking。旧的 `thinkingFormat: "ant-ling"` 仍作为 `"deepseek"` 的已弃用别名被接受。
+- Qwen Token Plan Individual 现在列出 `qwen4-max`，不再列出已退役的 `qwen4-max-preview`。
+- Together 去掉了 `openai/gpt-oss-20b`、`openai/gpt-oss-120b` 和 `deepseek-ai/DeepSeek-V4-Pro-0813` 的 reasoning-effort 覆盖，上游目录已弃用它们（此前已经被跳过）；列出的每个 Together reasoning 模型都使用 Together 的 thinking 开关。
+- `ant-ling` Provider 现在从 models.dev（`bailing`）加载模型，用 Ling 3.0 Tiny、Ling 3.0 Flash、Ling 3.0 Flash VL、Ling 3.1 Flash 和 Ling 3.2 Flash 替换已退役的 Ling 2.6 和 Ring 2.6。thinking 要么关闭，要么为 high（[#11800](https://github.com/earendil-works/pi/pull/11800) 由 [@lvisei](https://github.com/lvisei) 贡献）。
+- GitHub Copilot 的 Claude 和 GPT-6 模型现在在 thinking 级别和工具变化时保留 Prompt 缓存：支持的 Claude 5.x 模型把 effort 变化和工具变化作为对话中的消息发送（`supportsMidConvoEffort`、`supportsMidConvoToolChanges`），GPT-6 模型把 effort 变化作为 `configuration_update` 项发送，Claude 模型声明 Anthropic 的 5 分钟和 1 小时缓存寿命（`promptCache`），从而为它们启用缓存预热。GPT-5.3 Codex 和 MAI-Code 模型现在在对话中途接收系统消息，而不是折叠进系统 Prompt（它们在那里会被忽略）（[#12316](https://github.com/earendil-works/pi/issues/12316)）。
+
+修复
+
+- 修复了 Amazon Bedrock 的 Kimi K3.1 和 GLM 5.3 忽略所选 thinking 级别的问题：它们始终以 `max` 推理，提供 `minimal`，并隐藏 `xhigh` 和 `max`。pi 现在提供 models.dev 列出的 effort 级别，并以 `reasoning_effort` 发送，Kimi K3.1 的 `off` 发送 `none`（GLM 5.3 不能关闭 thinking）。Claude 和 GPT 家族以外的 Bedrock 模型，只要 `thinkingLevelMap` 映射了所选级别，现在都会发送 `reasoning_effort`（[#12462](https://github.com/earendil-works/pi/issues/12462)）。
+- 修复了 Amazon Bedrock 的 Kimi K3 和 K3.1 多轮请求把先前 reasoning 发回去的问题，AWS 文档称这会在 Converse 上以 `InternalServerException` 失败。这些模型不再发送先前的 reasoning。
+- 修复了走 `openai-completions` API 的 GitHub Copilot 模型在轮次之间丢失 reasoning 状态的问题：Copilot 的 `reasoning_opaque` 现在存在 thinking 块上，并与 `reasoning_text` 一起发回，包括它在没有 reasoning 文本时到达的情况（[#12418](https://github.com/earendil-works/pi/issues/12418)）。
+- 修复了 `openrouter-images`、`pi-image` 和 `pi-decision` 用量丢弃 reasoning Token 的问题：`usage.reasoning` 现在从 OpenRouter 的 `completion_tokens_details.reasoning_tokens` 以及 `pi-image` 和 `pi-decision` 后端的 `usage.reasoning` 设置，作为 `output` 的子集。
+- 修复了 OpenRouter 图片模型按文本费率计价图片 Token 的问题：目录从 OpenRouter 的 `completion` 价格取 `cost.output`，忽略了 `image_output`。目录现在从 `image_output` 设置 `cost.imageOutput`，`openrouter-images` 用 `calculateCost()` 计价用量，后者也会应用上下文分层。
+- 修复了 OpenRouter 没有返回 choices、返回 Provider 错误或不成功的 finish reason 时，`openrouter-images` 仍报告成功的问题。图片生成现在也会在可用时使用 OpenRouter 报告的费用。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+新增
+
+- 添加了 `formatProgramResume()`、`formatProgramResumeClear()` 和 `takeProgramResumeToken()`，用于 [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume)，告诉终端在重启后如何恢复程序。
+- 添加了受保护的 `Editor.confirmAutocomplete()`，子类可以用它按 `tui.select.confirm` 的方式应用选中的自动补全建议。
+
+修复
+
+- 修复了 `SettingsList` 提示写死 Enter 和 Esc、而不是使用配置的 `tui.select.confirm` 和 `tui.select.cancel` 键的问题。
+- 修复了 Kitty 图片在 Konsole 的常规模式和全屏模式中消失的问题：`allocateImageId()` 现在返回有符号 32 位整数范围内的 ID，这是 Konsole 的要求（[#12548](https://github.com/earendil-works/pi/issues/12548)）。
+- 修复了常规模式下追加的 Kitty 图片超出屏幕底部时清屏并清除回滚的问题（[#12548](https://github.com/earendil-works/pi/issues/12548)）。
+
+</details>
+
+## v1.6.1（2026-11-25）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **codemode 中的决策模型** – 可以从 codemode 的 `models.classify()` 调用 GitHub Copilot 的 `gpt-6-luna-decisions` 和 Radius 决策模型，结果包含 Provider 的 `responseId`。详见[分类](/docs/latest/codemode#classify)。
+- **每条转录通知一个设置** – 缓存未命中、缓存预热、压缩费用和 reasoning 丢弃各自在 `/settings` 的 Notices 下有自己的设置。详见[模型和 thinking](/docs/latest/settings#model-and-thinking)。
+- **扩展的对话框状态种类** – `ctx.ui.select()`、`ctx.ui.confirm()` 和 `ctx.ui.input()` 接受 `blockedKind`，因此支持程序状态的终端可以把对话框显示为权限请求、问题或登录。详见[程序状态种类](/docs/latest/extensions#program-status-kind)。
+
+不兼容变更
+
+- 用每条转录通知一个设置替换了 `showCacheMissNotices`：`notices.cacheMisses`、`notices.cacheWarming`、`notices.compactionCosts` 和 `notices.reasoningDrops`，在 `/settings` 的 Notices 下配置。现有的 `showCacheMissNotices` 值会迁移到这四项。移除了 `SettingsManager.getShowCacheMissNotices()` 和 `setShowCacheMissNotices()`；改用 `getNotices()` 和 `setNotice()`。
+
+新增
+
+- 为 `models.json` 中的 `google-generative-ai` 和 `google-vertex` 模型添加了 `compat.supportsStrictMode`，因此版本号不在 ID 里的 Gemini 3+ 模型可以使用严格工具（[#12321](https://github.com/earendil-works/pi/issues/12321)）。
+- 为 `ctx.ui.select()`、`ctx.ui.confirm()` 和 `ctx.ui.input()` 添加了 `blockedKind` 选项，设置对话框报告的受阻程序状态（OSC 7501）种类，例如批准操作的 select 用 `"permission"`。详见[对话框](/docs/latest/extensions#program-status-kind)。
+- 为 bash 工具的结构化输出添加了 `full_output_error`，为其 details、`BashResult` 和 `BashExecutionMessage` 添加了 `fullOutputError`，给出截断输出无法保存到临时文件的原因。被截断且没有保存文件的用户 bash 输出，现在会在模型上下文和 TUI 中说明这一点（[#10585](https://github.com/earendil-works/pi/issues/10585)）。
+- 为 GitHub Copilot 添加了 `gpt-6-luna-decisions` 决策模型，可从 codemode 的 `models.classify()` 用文本和图片调用（[#12395](https://github.com/earendil-works/pi/issues/12395)）。
+- 在 Radius Provider 上添加了决策模型，可从 codemode 的 `models.classify()` 调用。
+- 为 codemode 的 `models.classify()` 结果添加了 `responseId`。OpenRouter 的 System One 用其 generation ID 填充它，其账单费用会替换目录估算。详见 [codemode](/docs/latest/codemode)。
+
+变更
+
+- 将默认 Mistral 模型从 `devstral-medium-latest` 改为 `mistral-medium-latest`，因为 Mistral 退役了 Devstral，模型目录不再列出它。
+- `after_provider_response` 现在也会在 HTTP 错误响应（4xx/5xx）以及 OpenAI、Azure OpenAI、Anthropic 和 Google 模型的每次重试时触发，和 OpenAI Codex、Mistral、Radius、Amazon Bedrock 已经做到的一样，因此扩展可以读取限流请求的状态和 `retry-after`（[#12376](https://github.com/earendil-works/pi/issues/12376)）。
+- 首次设置现在显示彩色 pi logo，并且只询问分析；主题默认为系统主题，跟随终端颜色。
+
+修复
+
+- 修复了在 `google` 和 `google-vertex` Provider 上为 Gemini 4 Hydrogen 和 Neon 选择 `xhigh` thinking 级别时，以 `Unsupported Google thinking level mapping ... xhigh -> xhigh` 失败的问题（[#12184](https://github.com/earendil-works/pi/issues/12184)）。
+- 修复了上次压缩之后条目非常多（大约 12 万或更多）的会话在构建上下文时以 `RangeError: Maximum call stack size exceeded` 加载失败的问题（[#12154](https://github.com/earendil-works/pi/issues/12154)）。
+- 修复了 `ctx.ui.pasteToEditor()` 和 `ctx.ui.setEditorText()` 在终端输入处理之外调用时（例如命令处理函数里 `await` 之后）不重绘编辑器的问题（[#12295](https://github.com/earendil-works/pi/issues/12295)）。
+- 修复了输出以超过 50KB 的一行再加一个空行结尾时，bash 工具返回 `(no output)` 的问题；现在会显示该行的末尾（[#12350](https://github.com/earendil-works/pi/issues/12350)）。
+- 修复了 `/tree` 导航每次都把该分支的 Prompt 再次加入上箭头历史的问题；已经在历史中的 Prompt 现在会移到最近的位置，而不是重复（[#12279](https://github.com/earendil-works/pi/issues/12279)）。
+- 修复了在 Windows 上关闭控制台窗口或终端标签页时跳过 `session_shutdown`、让 bash 工具启动的命令继续运行的问题，例如 `bash -c "sleep 300"` 里的 `sleep 300`。pi 现在在 Windows 上像 POSIX 一样处理 SIGHUP，并在退出前等待 `taskkill` 结束。在 `!` 命令运行时用 Ctrl+D 或 `/quit` 退出，或在 `bash` 命令运行时结束 RPC 模式，在 Windows 上也不再留下该命令继续运行。
+- 修复了 `AuthStorage` 合并重载测试在文件时间戳精度较粗的系统上间歇失败的问题（[#12190](https://github.com/earendil-works/pi/issues/12190)）。
+- 修复了 models.json schema 和文档中的 `thinkingLevelMap` 说明让人以为 pi 不支持 `xhigh` 和 `max` thinking 级别的问题；现在写明它们需显式开启，且只在被映射时提供，模型指南也说明了如何映射 thinking 级别（[#12281](https://github.com/earendil-works/pi/issues/12281)）。
+- 修复了比终端更宽的 Mermaid 图回退到源码时没有说明的问题；现在会注明该图需要多少列（[#12324](https://github.com/earendil-works/pi/issues/12324)）。
+- 修复了 Wayland 上 `wl-copy` 根据复制文本猜出非文本 MIME 类型时复制静默失败的问题，例如以 `def` 开头的文本被猜成 `application/x-ruby`，Klipper 等剪贴板管理器会丢弃它；pi 现在以 `text/plain` 复制（[#12446](https://github.com/earendil-works/pi/pull/12446) 由 [@ttempaa](https://github.com/ttempaa) 贡献）。
+- 修复了 bash 工具或 `!` 命令无法写入完整输出临时文件时 pi 崩溃的问题，例如 `/tmp` 已满、超过每用户配额或不可写；两者现在都保留截断输出，并说明完整输出为什么没能保存。打开外部编辑器和 `/share` 现在会报告这类失败，而不是崩溃（[#10585](https://github.com/earendil-works/pi/issues/10585)）。
+- 修复了存储的 `auth.json` key 是一条会失败的 `!command` 时，`/login` 仍把该 Provider 显示为已配置、而请求以 `No API key found` 失败的问题。`/login` 现在显示 `stored key did not resolve`，`getProviderAuthStatus()` 返回 `{ configured: false, source: "stored" }`，在 `/login` 里再次输入同一条 `!command` 会重新运行，而不是复用缓存的失败（[#12164](https://github.com/earendil-works/pi/issues/12164)）。
+- 修复了从 WSL 通过 Windows 安装的 pi 运行 `pi update` 时，用 Linux npm 重建该安装的问题；现在会停止，并说明从 WSL 运行 Windows 安装不受支持（[#12172](https://github.com/earendil-works/pi/issues/12172)）。
+- 修复了 Windows 上 Tabby 右键粘贴把剪贴板插入两次的问题，Tabby 自己会在右键时粘贴（[#12406](https://github.com/earendil-works/pi/issues/12406)）。
+- 修复了交互模式启动前显示的对话框（例如项目信任提示、缺少会话文件夹的提示和首次设置）不上报 `blocked` 程序状态（OSC 7501）的问题。多行对话框标题的 blocked 消息现在只有第一行，例如 `Trust project folder?`，而不是文件夹路径和说明。项目信任提示和首次设置报告 `kind=permission`（[#12439](https://github.com/earendil-works/pi/issues/12439)）。
+- 修复了 GitHub Copilot 列出账号不能使用的决策模型的问题，例如套餐不包含 `microsoft-decision-1` 的账号，每次调用都以 HTTP 400 失败。`/login` 之后或下一次 token 刷新后，只列出该账号 Copilot 模型目录中的决策模型（[#12395](https://github.com/earendil-works/pi/issues/12395)）。
+- 修复了 Windows 上 bash 工具找不到装在 Program Files 之外的 Git for Windows、转而通过 WSL 启动器 `System32\bash.exe` 运行命令的问题。pi 现在向 `PATH` 上的 `git.exe` 询问安装位置（`git var GIT_SHELL_PATH`，Git 2.47+），并在 `PATH` 上的其他 `bash.exe` 之前使用它的 Git Bash（[#12408](https://github.com/earendil-works/pi/issues/12408)）。
+- 修复了 RPC 模式、会话加载和 llama.cpp 模型事件在每个分块上重新扫描未完成的行，使大行（例如带图片的消息）耗时随大小呈二次增长的问题。llama.cpp 模型事件也接受单独的 CR 换行，以及跨分块拆开的 CRLF（[#12224](https://github.com/earendil-works/pi/issues/12224)）。
+- 修复了 ctrl+o 设为展开时，`!` 命令输出在压缩、`/reload`、`/resume` 或 `/tree` 之后回来变成折叠的问题（[#12426](https://github.com/earendil-works/pi/issues/12426)、[#12427](https://github.com/earendil-works/pi/pull/12427) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了更多临时 Provider 失败没有自动重试的问题：Cloudflare HTTP 525、网关的 "provider is temporarily unavailable" 和部分响应错误、流式传输期间的 Anthropic `api_error` 事件、OpenRouter 空响应和没有输出的停止、以 `finish_reason: "error"` 结束的流，以及 "request rate increased too quickly" 限流（[#12206](https://github.com/earendil-works/pi/issues/12206)、[#12227](https://github.com/earendil-works/pi/issues/12227)、[#12240](https://github.com/earendil-works/pi/issues/12240)、[#12407](https://github.com/earendil-works/pi/issues/12407)）。
+- 修复了错误码在更长标识符里包含 `request_too_large`（例如 `plugin_request_too_large`）的无关请求错误，被当成上下文溢出而触发压缩后重试的问题（[#12343](https://github.com/earendil-works/pi/issues/12343)、[#12438](https://github.com/earendil-works/pi/pull/12438) 由 [@muyiyr](https://github.com/muyiyr) 贡献）。
+- 修复了通过 GitHub Copilot 使用 Claude Sonnet 5.5、以及通过 Cloudflare AI Gateway 和 Vercel AI Gateway 使用 Claude Opus 5.5 和 Sonnet 5.5 时，thinking `off` 报 HTTP 400 的问题；在这些模型上选择 `off` 现在使用所支持的最低级别（[#12429](https://github.com/earendil-works/pi/issues/12429)）。
+- 修复了 ID 带前缀的 Gemini 3+ 模型（例如 `vendor-gemini-4-argon`）被当成更旧的 Gemini 模型的问题：它们现在会得到严格工具、tool call ID，以及函数响应里的图片（[#12321](https://github.com/earendil-works/pi/issues/12321)）。
+- 修复了 Google 的 Prompt 拦截被报告并重试为不完整流的问题；错误现在包含拦截原因和安全评级（[#12330](https://github.com/earendil-works/pi/issues/12330)）。
+- 修复了 `openai-codex` 无论所选 thinking 级别如何，都以 `medium` 启动 GPT-6 请求的问题（[#12361](https://github.com/earendil-works/pi/issues/12361)）。
+- 修复了 OpenAI Codex WebSocket 连接过期后，GPT-6.2 以 `prefix_mismatch` 丢弃先前 reasoning 的问题（[#12367](https://github.com/earendil-works/pi/issues/12367)）。
+- 修复了 Amazon Bedrock 请求在 `HTTPS_PROXY` 后面使用 AWS SSO 配置时挂起的问题（[#12353](https://github.com/earendil-works/pi/issues/12353)）。
+- 修复了 Cloudflare Workers AI 的 GPT-OSS 120B 和 20B、Granite 4.0 H Micro、Llama 3.3 70B Instruct FP8 Fast 在没有文本的工具调用之后报 HTTP 400 的问题（[#12194](https://github.com/earendil-works/pi/issues/12194)）。
+- 修复了带 Draft 7 元组的非严格 Anthropic 工具报 HTTP 400 的问题（[#12212](https://github.com/earendil-works/pi/issues/12212)）。
+- 修复了 OpenAI Decisions 用量丢弃缓存读取和写入 Token 的问题（[#12264](https://github.com/earendil-works/pi/issues/12264)）。
+- 修复了带 `fetchModels` 的扩展 Provider 使模型查找随目录大小呈二次增长、在约 1 万个模型时阻塞 pi 大约一秒的问题（[#12311](https://github.com/earendil-works/pi/issues/12311)）。
+- 修复了模型列表仍提供已被 Provider 关闭的模型的问题：`openai` 和 `azure` 上的 `gpt-5-chat-latest`，Groq 的 `llama-3.1-8b-instant`、`llama-3.3-70b-versatile` 和 `qwen/qwen3.6-27b`，以及未文档化的 `mistral-medium-3.5`（[#12202](https://github.com/earendil-works/pi/issues/12202)）。
+- 修复了未闭合的 `$` 出现在数字前（例如 `+$50`）之后，该段其余 Markdown 渲染成原始文本的问题（[#12389](https://github.com/earendil-works/pi/issues/12389) 由 [@wuhaoyujerry](https://github.com/wuhaoyujerry) 贡献）。
+- 修复了在支持 OSC 8 超链接的终端里，渲染一条延伸进数 MB 长行的裸 URL 时耗尽堆的问题（[#12416](https://github.com/earendil-works/pi/issues/12416)）。
+- 修复了把请求 ID 以字符串回显的 MCP 服务器请求超时，以及大型 MCP Streamable HTTP 事件阻塞 pi 数秒的问题（[#12205](https://github.com/earendil-works/pi/issues/12205)、[#12224](https://github.com/earendil-works/pi/issues/12224)）。
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+新增
+
+- 为 `google-generative-ai` 和 `google-vertex` API 添加了 `compat.supportsStrictMode`，因此版本号不在 ID 里的 Gemini 3+ 模型可以使用严格工具（`VALIDATED` function calling）；未设置时仍按模型 ID 检测（[#12321](https://github.com/earendil-works/pi/issues/12321)）。
+- 添加了 `pi-decision` API（`POST <baseUrl>/decision`），决策模型的通用协议，类似于 `pi-messages`，由 Radius 网关 Provider 使用。
+- 为分类器结果添加了 `responseId`。OpenRouter 的 System One 端点用其 generation ID 填充它，其账单费用现在替换 `usage.cost.total` 中的目录估算（`totalFromProvider: true`），和聊天一样。
+- 为 GitHub Copilot 添加了 `gpt-6-luna-decisions` 决策模型，可从 codemode 的 `models.classify()` 用文本和图片调用（[#12395](https://github.com/earendil-works/pi/issues/12395)）。
+
+变更
+
+- 将 `@google/genai` 从 2.32.0 升级到 3.6.1。`GoogleApiThinkingLevel` 现在包含 `"XHIGH"`，`ResolvedGoogleThinkingLevel` 现在包含 `"xhigh"`。
+- `onResponse` 现在也会在 HTTP 错误响应（4xx/5xx）以及 `openai-completions`、`openai-responses`、`azure-openai-responses`、`anthropic-messages`、`google-generative-ai` 和 `google-vertex` API、OpenRouter 图片生成和分类器的每次重试时触发，和 `openai-codex-responses`、`mistral-conversations`、`pi-messages`、Amazon Bedrock 已经做到的一样。调用方现在可以读取失败请求的状态和 `retry-after` 等头；Google 用空头报告错误响应（[#12376](https://github.com/earendil-works/pi/issues/12376)）。
+
+修复
+
+- 修复了 `google-generative-ai` 和 `google-vertex` API 上 Gemini 4 Hydrogen 和 Neon 的 `xhigh` thinking 在任何请求之前以 `Unsupported Google thinking level mapping ... xhigh -> xhigh` 失败的问题。现在以 `thinkingLevel: "XHIGH"` 发送；使用 token 预算的模型对它使用 `high` 预算（[#12184](https://github.com/earendil-works/pi/issues/12184)）。
+- 修复了 `google-vertex` 的 Gemini 2.5 Flash-Lite 用上 Gemini 2.5 Flash 的 thinking 预算（`minimal` 发送 128 个 Token 而不是 512）的问题；两个 Google API 现在共用一张预算表。
+- 修复了以 `MISSING_THOUGHT_SIGNATURE`、`MALFORMED_RESPONSE`、`ESCALATION`、`PUP_LIMITED_DISABLED` 或 `MODEL_ARMOR` 结束的 Google 响应以 `Unhandled stop reason` 失败的问题；它们现在作为错误结束。
+- 修复了 ID 带前缀的 Gemini 3+ 模型（例如 `vendor-gemini-4-argon`）在 `google-generative-ai` 和 `google-vertex` API 中被当成更旧的 Gemini 模型的问题：它们现在会得到严格工具、tool call ID，以及函数响应里的图片（[#12321](https://github.com/earendil-works/pi/issues/12321)）。
+- 修复了 `retryAssistantCall()` 在每次完成的退避之后仍保留 abort 监听器，导致重复重试时监听器堆积的问题（[#10506](https://github.com/earendil-works/pi/issues/10506)）。
+- 修复了模型目录在 Groq 关闭这些模型后仍列出它们的问题（`llama-3.1-8b-instant`、`llama-3.3-70b-versatile`、`qwen/qwen3.6-27b`）：models.dev 标记为已弃用的 Groq 模型现在会被跳过。
+- 修复了模型目录以 Mistral 未文档化的 ID `mistral-medium-3.5` 列出 Mistral Medium 3.5 的问题。请使用 `mistral-medium-latest` 或 `mistral-medium-2604`。
+- 修复了 Cloudflare 的 HTTP 525（SSL 握手失败）不像其 520 和 524 错误那样被重试的问题。
+- 修复了 "The provider is temporarily unavailable. Retry shortly."、"The provider ended the response before it was complete."、"The connection to the provider was reset." 和 "The provider reported a failure while generating the response." 这类网关错误没有被重试的问题（[#12227](https://github.com/earendil-works/pi/issues/12227)）。
+- 修复了临时 Provider 失败没有自动重试的问题：流式传输期间的 Anthropic `api_error` 事件、OpenRouter 的 "Provider returned an empty response" 和 "stopped before completing the response"、以 `finish_reason: "error"` 结束的流，以及 "Repeat the request later" 和 "admission ceiling" 响应（[#12206](https://github.com/earendil-works/pi/issues/12206)）。
+- 修复了 Mistral 的 `finish_reason: "error"` 消息带有只为匹配重试分类器而存在的 " (server error)" 后缀的问题；现在读作 "Provider stopped with: error"，并且仍会重试。
+- 修复了 Amazon Bedrock 请求在 `HTTPS_PROXY` 后面使用 AWS SSO 配置时挂起的问题：SSO 凭证和 token 请求现在和 Bedrock 请求一样走代理（[#12353](https://github.com/earendil-works/pi/issues/12353)）。
+- 修复了 OpenAI Decisions（`gpt-6-luna` 决策模型）用量丢弃 `cached_tokens` 和 `cache_write_tokens` 的问题：它们现在报告为 `cacheRead` 和 `cacheWrite`，不再计入 `input`，目录按输入费率计价，因此费用估算不变（[#12264](https://github.com/earendil-works/pi/issues/12264)）。
+- 修复了带 `fetchModels` 的 `createProvider` Provider 在每次 `getModels()` / `getAllModels()` 调用时重新合并整个模型目录，使 `getModel()` 随目录大小呈二次增长、在约 1 万个模型时阻塞事件循环大约一秒的问题。合并现在对每次已发布的刷新只运行一次（[#12311](https://github.com/earendil-works/pi/issues/12311)）。
+- 修复了 OpenAI Codex WebSocket 连接过期后，GPT-6.2 以 `prefix_mismatch` 丢弃先前 reasoning 的问题，因为重放的 tool call 缺少 API 返回的 `status: "completed"`（[#12367](https://github.com/earendil-works/pi/issues/12367)）。
+- 修复了 Google Generative AI 和 Vertex 的 Prompt 拦截被报告为可重试的缺少 finish 错误的问题。拦截错误现在包含原因和安全评级，真正不完整的流则报告收到的分块数（[#12330](https://github.com/earendil-works/pi/issues/12330)）。
+- 修复了 Cloudflare Workers AI 的 GPT-OSS 120B 和 20B、Granite 4.0 H Micro、Llama 3.3 70B Instruct FP8 Fast 在没有文本的工具调用之后报 HTTP 400 的问题。pi 现在为这些助手消息发送空字符串而不是 `null`（[#12194](https://github.com/earendil-works/pi/issues/12194)）。
+- 修复了带 Draft 7 元组的非严格 Anthropic 工具报 HTTP 400 的问题，做法是保留它们声明的 `$schema`（[#12212](https://github.com/earendil-works/pi/issues/12212)）。
+- 修复了读作 "request rate increased too quickly" 的 Provider 错误（例如 OpenAI Codex 的 `slow_down` 和阿里云 Qwen 限流）没有被重试的问题（[#12240](https://github.com/earendil-works/pi/issues/12240)）。
+- 修复了 `openai-codex` 无论所选 thinking 级别如何，都以 `medium` 启动 GPT-6 请求的问题。请求现在以所选 effort 启动，只在它变化时发送更新（[#12361](https://github.com/earendil-works/pi/issues/12361)）。
+- 修复了 OpenAI 于 2026 年 7 月 23 日关闭 `gpt-5-chat-latest` 后，模型目录仍为 `openai` 和 `azure` 列出它的问题（[#12202](https://github.com/earendil-works/pi/issues/12202)）。
+- 修复了 `openai-completions` 丢弃 OpenRouter 的 `native_finish_reason`（上游 Provider 自己的 finish reason）的问题。`rawStopReason` 现在把它记在 `finish_reason` 旁边，例如 `stop.MALFORMED_RESPONSE`，错误消息也会带上它，例如 `Provider finish_reason: error (native_finish_reason: MALFORMED_FUNCTION_CALL)`（[#11931](https://github.com/earendil-works/pi/issues/11931)）。
+- 修复了 GitHub Copilot 列出账号不能使用的决策模型的问题，例如套餐不包含 `microsoft-decision-1` 的账号，每次调用都以 HTTP 400 失败。OAuth 登录之后或下一次 token 刷新后，只列出该账号 Copilot 模型目录中的决策模型（[#12395](https://github.com/earendil-works/pi/issues/12395)）。
+- 修复了通过 GitHub Copilot 使用 Claude Sonnet 5.5、以及通过 Cloudflare AI Gateway 和 Vercel AI Gateway 使用 Claude Opus 5.5 和 Sonnet 5.5 时，thinking `off` 报 HTTP 400 的问题，这些端点拒绝 `thinking: {type: "disabled"}`。目录现在从 Anthropic 自己的 models.dev 条目上的 thinking 开关，取出每个提供该 Claude 模型的主机能否关闭 thinking；在这些模型上选择 `off` 会使用所支持的最低级别（[#12429](https://github.com/earendil-works/pi/issues/12429)）。
+- 修复了 Anthropic、OpenAI Codex、Mistral 和 pi-messages 的 SSE 流在每个分块上重新扫描未完成事件，使大事件耗时随大小呈二次增长的问题。四者现在共用一个 SSE 解析器，因此 OpenAI Codex 也接受 CRLF 换行，OpenAI Codex 和 pi-messages 接受单独的 CR 换行，pi-messages 会拼接有多行 `data:` 的事件，Anthropic 不再在跨分块拆开的 CRLF 处结束事件（[#12224](https://github.com/earendil-works/pi/issues/12224)）。
+- 修复了 `isContextOverflow()` 把更长标识符里包含 `request_too_large` 的错误码（例如 `plugin_request_too_large`）当成上下文溢出，从而把无关请求错误送进压缩后重试的问题（[#12343](https://github.com/earendil-works/pi/issues/12343)、[#12438](https://github.com/earendil-works/pi/pull/12438) 由 [@muyiyr](https://github.com/muyiyr) 贡献）。
+- 修复了上游在只流式传出 reasoning 之后失败时（例如 Gemini 的 `MALFORMED_RESPONSE`，OpenRouter 报告为 `finish_reason: "stop"`），OpenRouter 轮次静默结束的问题。没有文本或 tool call、且 `native_finish_reason` 不是干净停止的 `stop`，现在是空响应错误，并会重试（[#12407](https://github.com/earendil-works/pi/issues/12407)）。
+
+</details>
+
+<details>
+<summary><strong>Pi Agent</strong></summary>
+
+修复
+
+- 修复了 `streamProxy()` 在每个分块上重新扫描未完成的行，使大型代理事件耗时随大小呈二次增长的问题（[#12224](https://github.com/earendil-works/pi/issues/12224)）。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+修复
+
+- 修复了 `Editor.addToHistory()` 在 Prompt 已在历史中时再次存储它的问题；现在会把已有条目移到最近的位置（[#12279](https://github.com/earendil-works/pi/issues/12279)）。
+- 修复了崩溃日志写入失败时替换掉渲染行宽错误、并让终端留在原始模式的问题（[#10585](https://github.com/earendil-works/pi/issues/10585)）。
+- 修复了未闭合的 `$` 出现在数字前（例如 `+$50`）之后，该段其余 Markdown 渲染成原始文本的问题（[#12389](https://github.com/earendil-works/pi/issues/12389) 由 [@wuhaoyujerry](https://github.com/wuhaoyujerry) 贡献）。
+- 修复了 Windows 上 Tabby 右键粘贴把剪贴板插入两次的问题，Tabby 自己会在右键时粘贴（[#12406](https://github.com/earendil-works/pi/issues/12406)）。
+- 修复了在支持 OSC 8 超链接的终端里，渲染一条延伸进数 MB 长行的裸 URL 时耗尽堆的问题：`hyperlink()` 不再链接超过 8192 个字符的 URL（[#12416](https://github.com/earendil-works/pi/issues/12416)）。
+- 修复了 `StdinBuffer` 在每个分块上重新扫描整段括号粘贴以寻找结束标记，使大段粘贴耗时随大小呈二次增长的问题（[#12224](https://github.com/earendil-works/pi/issues/12224)）。
+
+</details>
+
 ## v1.6.0（2026-11-20）
 
 <details>

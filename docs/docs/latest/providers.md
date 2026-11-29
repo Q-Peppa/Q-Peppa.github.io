@@ -32,43 +32,43 @@ pi
 
 下表覆盖只有一个主要 API Key 变量的 Provider。需要额外配置或支持环境凭证的 Provider 在 [Provider 特定配置](#provider-specific-config) 中介绍。
 
-| Provider                                                  | 环境变量                                |
-| --------------------------------------------------------- | --------------------------------------- |
-| Anthropic                                                 | `ANTHROPIC_API_KEY`                     |
-| Ant Ling                                                  | `ANT_LING_API_KEY`                      |
-| OpenAI                                                    | `OPENAI_API_KEY`                        |
-| DeepSeek                                                  | `DEEPSEEK_API_KEY`                      |
-| NVIDIA NIM                                                | `NVIDIA_API_KEY`                        |
-| Google Gemini                                             | `GEMINI_API_KEY`                        |
-| GitHub Copilot                                            | `COPILOT_GITHUB_TOKEN`                  |
-| Mistral                                                   | `MISTRAL_API_KEY`                       |
-| Groq                                                      | `GROQ_API_KEY`                          |
-| Cerebras                                                  | `CEREBRAS_API_KEY`                      |
-| xAI                                                       | `XAI_API_KEY`                           |
-| OpenRouter                                                | `OPENROUTER_API_KEY`                    |
-| Vercel AI Gateway                                         | `AI_GATEWAY_API_KEY`                    |
-| ZAI Coding Plan（全球）                                   | `ZAI_API_KEY`                           |
-| ZAI Coding Plan（中国）                                   | `ZAI_CODING_CN_API_KEY`                 |
-| OpenCode Zen and Go                                       | `OPENCODE_API_KEY`                      |
-| Radius                                                    | `RADIUS_API_KEY`                        |
-| TypeSafe（[分类器模型](models.md#use-classifier-models)） | `TYPESAFE_API_KEY`                      |
-| Hugging Face                                              | `HF_TOKEN`                              |
-| Fireworks                                                 | `FIREWORKS_API_KEY`                     |
-| Together AI                                               | `TOGETHER_API_KEY`                      |
-| Baseten                                                   | `BASETEN_API_KEY`                       |
-| Kimi For Coding                                           | `KIMI_API_KEY`                          |
-| Meta                                                      | `META_API_KEY`                          |
-| MiniMax                                                   | `MINIMAX_API_KEY`                       |
-| MiniMax（中国）                                           | `MINIMAX_CN_API_KEY`                    |
-| Moonshot AI（全球和中国）                                 | `MOONSHOT_API_KEY`                      |
-| Qwen Token Plan Team                                      | `QWEN_TOKEN_PLAN_TEAM_API_KEY`          |
-| Qwen Token Plan Team（中国）                              | `QWEN_TOKEN_PLAN_TEAM_CN_API_KEY`       |
-| Qwen Token Plan Individual                                | `QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY`    |
-| Qwen Token Plan Individual（中国）                        | `QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY` |
-| Xiaomi MiMo                                               | `XIAOMI_API_KEY`                        |
-| Xiaomi MiMo Token Plan（中国）                            | `XIAOMI_TOKEN_PLAN_CN_API_KEY`          |
-| Xiaomi MiMo Token Plan（阿姆斯特丹）                      | `XIAOMI_TOKEN_PLAN_AMS_API_KEY`         |
-| Xiaomi MiMo Token Plan（新加坡）                          | `XIAOMI_TOKEN_PLAN_SGP_API_KEY`         |
+| Provider                                              | 环境变量                                |
+| ----------------------------------------------------- | --------------------------------------- |
+| Anthropic                                             | `ANTHROPIC_API_KEY`                     |
+| Ant Ling                                              | `ANT_LING_API_KEY`                      |
+| OpenAI                                                | `OPENAI_API_KEY`                        |
+| DeepSeek                                              | `DEEPSEEK_API_KEY`                      |
+| NVIDIA NIM                                            | `NVIDIA_API_KEY`                        |
+| Google Gemini                                         | `GEMINI_API_KEY`                        |
+| GitHub Copilot                                        | `COPILOT_GITHUB_TOKEN`                  |
+| Mistral                                               | `MISTRAL_API_KEY`                       |
+| Groq                                                  | `GROQ_API_KEY`                          |
+| Cerebras                                              | `CEREBRAS_API_KEY`                      |
+| xAI                                                   | `XAI_API_KEY`                           |
+| OpenRouter                                            | `OPENROUTER_API_KEY`                    |
+| Vercel AI Gateway                                     | `AI_GATEWAY_API_KEY`                    |
+| ZAI Coding Plan（全球）                               | `ZAI_API_KEY`                           |
+| ZAI Coding Plan（中国）                               | `ZAI_CODING_CN_API_KEY`                 |
+| OpenCode Zen and Go                                   | `OPENCODE_API_KEY`                      |
+| Radius                                                | `RADIUS_API_KEY`                        |
+| TypeSafe（[决策模型](models.md#use-decision-models)） | `TYPESAFE_API_KEY`                      |
+| Hugging Face                                          | `HF_TOKEN`                              |
+| Fireworks                                             | `FIREWORKS_API_KEY`                     |
+| Together AI                                           | `TOGETHER_API_KEY`                      |
+| Baseten                                               | `BASETEN_API_KEY`                       |
+| Kimi For Coding                                       | `KIMI_API_KEY`                          |
+| Meta                                                  | `META_API_KEY`                          |
+| MiniMax                                               | `MINIMAX_API_KEY`                       |
+| MiniMax（中国）                                       | `MINIMAX_CN_API_KEY`                    |
+| Moonshot AI（全球和中国）                             | `MOONSHOT_API_KEY`                      |
+| Qwen Token Plan Team                                  | `QWEN_TOKEN_PLAN_TEAM_API_KEY`          |
+| Qwen Token Plan Team（中国）                          | `QWEN_TOKEN_PLAN_TEAM_CN_API_KEY`       |
+| Qwen Token Plan Individual                            | `QWEN_TOKEN_PLAN_INDIVIDUAL_API_KEY`    |
+| Qwen Token Plan Individual（中国）                    | `QWEN_TOKEN_PLAN_INDIVIDUAL_CN_API_KEY` |
+| Xiaomi MiMo                                           | `XIAOMI_API_KEY`                        |
+| Xiaomi MiMo Token Plan（中国）                        | `XIAOMI_TOKEN_PLAN_CN_API_KEY`          |
+| Xiaomi MiMo Token Plan（阿姆斯特丹）                  | `XIAOMI_TOKEN_PLAN_AMS_API_KEY`         |
+| Xiaomi MiMo Token Plan（新加坡）                      | `XIAOMI_TOKEN_PLAN_SGP_API_KEY`         |
 
 Anthropic 也把 `ANTHROPIC_OAUTH_TOKEN` 识别为 API 凭证，把 `ANTHROPIC_AUTH_TOKEN` 识别为 bearer 认证。
 
@@ -87,7 +87,7 @@ Anthropic 也把 `ANTHROPIC_OAUTH_TOKEN` 识别为 API 凭证，把 `ANTHROPIC_A
 }
 ```
 
-Pi 在第一次需要该 Key 时运行命令，并在进程存活期间缓存它的标准输出。输出为空、超时或非零退出会让该 Key 保持未解析，直到 Pi 重启。
+Pi 在第一次需要该 Key 时运行命令，并在进程存活期间缓存它的标准输出。输出为空、超时或非零退出会让该 Key 保持未解析：`/login` 会把该 Provider 显示为 `stored key did not resolve`。要重试（例如登录密钥管理器之后），在 `/login` 里再次输入同一条 `!command`，或重启 Pi。
 
 <a id="provider-specific-config"></a>
 
@@ -127,7 +127,7 @@ Radius 认证使用它的网关目录，并缓存刷新后的模型元数据以�
 
 用 `/login openrouter` 或 `OPENROUTER_API_KEY` 认证。
 
-配置 key 后，Pi 只列出该 key 可使用的 OpenRouter 聊天模型，附带该 key 的上下文大小、最大输出和价格。这些数据来自 OpenRouter 的 `/models/user` 端点，反映在 OpenRouter 中设置的 guardrails 和 Provider 限制。图片和分类器模型不会被过滤。
+配置 key 后，Pi 只列出该 key 可使用的 OpenRouter 聊天模型，附带该 key 的上下文大小、最大输出和价格。这些数据来自 OpenRouter 的 `/models/user` 端点，反映在 OpenRouter 中设置的 guardrails 和 Provider 限制。图片和决策模型不会被过滤。
 
 Pi 在交互模式下启动时、`/model` 打开时、`/login` 之后，以及 `pi update --models` 时在后台刷新该列表。最后的列表会被保存，并在离线、`pi -p` 和 RPC 模式下使用。在 `/login` 之外切换 key 后，前一个 key 的列表会保留到下次刷新。
 

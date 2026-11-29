@@ -8,15 +8,16 @@ Pi 使用扩展键协议，让终端能把 `Shift+Enter`、`Alt+Enter` 这类组
 
 ## 排查问题
 
-| 症状                                 | 从这里开始                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------- |
-| `Shift+Enter` 变为提交而不是插入换行 | 下面你所用终端的小节；tmux 请见[在 tmux 中运行 Pi](tmux.md)                           |
-| `Alt+Enter` 不排队 follow-up         | [WezTerm](#wezterm)、[Alacritty](#alacritty) 或 [Windows Terminal](#windows-terminal) |
-| 全屏滚动异常缓慢                     | [iTerm2](#iterm2)                                                                     |
-| 链接可点但没有悬停预览               | [Ghostty](#ghostty)                                                                   |
-| 未检测到内联图片或颜色               | [覆盖检测到的能力](#override-detected-capabilities)                                   |
-| IME 候选框出现在错误位置             | [WezTerm](#wezterm) 或 [IntelliJ IDEA](#intellij-idea-integrated-terminal)            |
-| 修饰键只在 tmux 内失效               | [在 tmux 中运行 Pi](tmux.md)                                                          |
+| 症状                                                                                 | 从这里开始                                                                            |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `Shift+Enter` 变为提交而不是插入换行                                                 | 下面你所用终端的小节；tmux 请见[在 tmux 中运行 Pi](tmux.md)                           |
+| `Alt+Enter` 不排队 follow-up                                                         | [WezTerm](#wezterm)、[Alacritty](#alacritty) 或 [Windows Terminal](#windows-terminal) |
+| 全屏滚动异常缓慢                                                                     | [iTerm2](#iterm2)                                                                     |
+| 链接可点但没有悬停预览                                                               | [Ghostty](#ghostty)                                                                   |
+| 未检测到内联图片或颜色                                                               | [覆盖检测到的能力](#override-detected-capabilities)                                   |
+| IME 候选框出现在错误位置                                                             | [WezTerm](#wezterm) 或 [IntelliJ IDEA](#intellij-idea-integrated-terminal)            |
+| 修饰键只在 tmux 内失效                                                               | [在 tmux 中运行 Pi](tmux.md)                                                          |
+| Pi 退出后，移动鼠标或打字会把 `[<35;12;5M` 或 `[;;;129:3u` 这类文本打进 shell 提示符 | [Pi 被杀死后恢复终端](#recover-the-terminal-after-pi-was-killed)                      |
 
 用 `/hotkeys` 查看 Pi 当前生效的快捷键。修改它们见[快捷键](keybindings.md)。
 
@@ -220,7 +221,35 @@ Pi 会自动检测 OSC 8 超链接、内联图片协议和 truecolor 支持。�
 
 设置优先于环境变量。未设置的值或 `auto` 保留自动检测。
 
+GNU screen 只有在 `~/.screenrc` 中设置 `truecolor on`（screen 4.7 或更新）时才转发 truecolor，因此当 `TERM` 以 `screen` 开头时 Pi 使用 256 色。如果已经开启，设置 `PI_TRUE_COLOR=1`。
+
 只强制启用整条终端链路都支持的能力。不受支持的转义序列会破坏渲染。规范的取值定义见[环境变量](environment-variables.md#pi-process-configuration)和[设置](settings.md)。
+
+<a id="recover-the-terminal-after-pi-was-killed"></a>
+
+## Pi 被杀死后恢复终端
+
+Pi 运行时会打开按键、鼠标和粘贴报告，全屏模式还会打开备用屏幕。退出时会关掉它们。如果 Pi 被杀死（`kill -9`、任务管理器、内存不足），它们会保持开启，shell 会把这些报告打进提示符。
+
+真正的修复是找出什么在杀 Pi 并停掉它。在终端里查找 `JavaScript heap out of memory`，或结束该进程的脚本或 IDE，并把找到的情况[开一个 issue](https://github.com/earendil-works/pi/issues)。
+
+要复位终端，在受影响的窗格里运行下面的命令。再启动并退出一次 Pi 不够。
+
+bash 或 zsh：
+
+```bash
+printf '\e[<16u\e[=0;1u\e[>4;0m\e[?2004;1000;1002;1003;1004;1006l\e[?7;25h'
+```
+
+PowerShell：
+
+```powershell
+$e = [char]27; [Console]::Write("$e[<16u$e[=0;1u$e[>4;0m$e[?2004;1000;1002;1003;1004;1006l$e[?7;25h")
+```
+
+如果提示符仍显示 Pi 的最后一屏，再运行 `printf '\e[?1049l'` 或 `[Console]::Write("$([char]27)[?1049l")`。只在这种情况下运行：否则会扰乱 shell 的行编辑器。
+
+如果在该窗格里无法输入，在另一个标签页启动 Pi 并告诉它："Reset my other terminal tab with the reset sequence from Pi's terminal-setup docs." 然后在修好的标签页按 `Ctrl+C` 清掉这一行。
 
 <a id="program-status"></a>
 
@@ -237,6 +266,36 @@ Pi 用[程序状态协议（OSC 7501）](https://www.superlogical.com/rex/docs/b
 | `idle`    | Pi 已启动，或者你取消了运行。                      |
 
 报告从不包含 Prompt 或模型输出。Pi 只在终端回应协议的支持查询后才发送它们；tmux 和 screen 不会转发它们。设置 `PI_PROGRAM_STATUS=1` 可跳过询问直接发送报告，设置 `PI_PROGRAM_STATUS=0` 可关闭它们。
+
+<a id="program-resume"></a>
+
+## 程序恢复
+
+Pi 用 [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume) 告诉终端在终端重启后如何把会话带回来。支持它的终端会在环境中设置 `OSC7577_TOKEN`；只有设置了它，Pi 才会报告。
+
+这条命令包含恢复会话所需的一切，因为终端运行它时没有 Pi 的环境：会话 ID，文件夹不是默认值时的 `--agent-dir` 和 `--session-dir`，以及 Pi 启动时按输入原样带上的限制和资源标志（工具、扩展、Skill、Prompt 模板、主题、上下文文件、系统 Prompt、项目信任、`--models`）。例如 `pi --session <id> -t read,grep`。终端在会话目录中运行它。其他标志会省略，因为会话自己保留模型、thinking 级别和名称。退出时 Pi 打印的命令与此相同，但不重复这些标志。
+
+启动、恢复或 fork 会话时，以及新会话有了第一条消息之后，Pi 会更新这条命令。新会话还没有消息时、退出时（`Ctrl+D`、按两次 `Ctrl+C`、`/quit`），以及 Pi 带着标志启动后你打开另一个目录的会话时（标志里的相对路径会指向别处），Pi 会移除这条命令。终端关闭或重启并结束 Pi 时，Pi 会把命令留在原地，以便终端恢复它。
+
+终端只在有规则信任一条命令时才恢复它。带 `flags` 表的 Rex 规则对 Pi 还不起作用（Node 会改写 Rex 用来核对它们的命令行），所以你用到的每一种标志组合都要加一条规则，标志顺序与你输入的一致。在 Rex 的 `init.lua` 中：
+
+```lua
+-- One rule per command: the words after `pi`, as Pi reports them.
+local function trust_pi(name, ...)
+	rex.set("resume.trust.pi_" .. name, { command = { "pi", ... } })
+end
+
+local id = rex.match.uuid
+trust_pi("plain", "--session", id)
+trust_pi("readonly", "--session", id, "-t", "read,grep,find,ls")
+trust_pi("readonly_noext", "--session", id, "-t", "read,grep,find,ls", "--no-extensions")
+-- A separate profile set with PI_CODING_AGENT_DIR and PI_CODING_AGENT_SESSION_DIR: absolute paths, before --session
+trust_pi("work", "--agent-dir", "/home/you/.pi/work/agent", "--session-dir", "/home/you/.pi/work/agent/sessions", "--session", id)
+```
+
+以没有任何规则列出的组合启动的 Pi，会回到普通 shell，而不是丢掉标志后恢复。
+
+Pi 在启动时从自己的环境中移除 `OSC7577_TOKEN`，因此它启动的 shell、编辑器和扩展进程不能替换它的命令，也不能注册自己的命令。是否恢复、何时恢复由终端决定。
 
 ---
 

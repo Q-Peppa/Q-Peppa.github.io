@@ -12,17 +12,20 @@
 
 <a id="model-cycling"></a>
 
-| 设置                   | 类型                                                                    | 默认值       | 说明                                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defaultProvider`      | string                                                                  | 自动         | 启动时的 AI Provider。                                                                                                                                |
-| `defaultModel`         | string                                                                  | 自动         | 启动时的模型 ID。                                                                                                                                     |
-| `defaultThinkingLevel` | `"off" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh" \| "max"` | `"medium"`   | 启动时的 thinking level。                                                                                                                             |
-| `modelThinkingLevels`  | object                                                                  | 无           | 按模型设置启动 thinking level，键为精确的 `provider/modelId`。                                                                                        |
-| `thinkingBudgets`      | object                                                                  | 内置预算     | `minimal`、`low`、`medium` 和 `high` thinking level 的 Token 预算。                                                                                   |
-| `enabledModels`        | `string[]`                                                              | 所有可用模型 | 用于启动选择和模型循环的模型匹配模式。格式与 `--models` 相同。                                                                                        |
-| `hideThinkingBlock`    | boolean                                                                 | `false`      | 在转录中隐藏 thinking 块。                                                                                                                            |
-| `showCacheMissNotices` | boolean                                                                 | `false`      | 显示明显缓存未命中、缓存预热成功、压缩用量和 Provider 恢复的通知。                                                                                    |
-| `cacheWarming`         | `"off" \| "streaming" \| "idle"`                                        | `"idle"`     | 在活动运行期间保持符合条件的 Provider Prompt 缓存温暖；设为 `"idle"` 时，运行之间最多保持 30 分钟。`"streaming"` 只在活动运行期间预热。仅限全局设置。 |
+| 设置                      | 类型                                                                    | 默认值       | 说明                                                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultProvider`         | string                                                                  | 自动         | 启动时的 AI Provider。                                                                                                                                |
+| `defaultModel`            | string                                                                  | 自动         | 启动时的模型 ID。                                                                                                                                     |
+| `defaultThinkingLevel`    | `"off" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh" \| "max"` | `"medium"`   | 启动时的 thinking level。                                                                                                                             |
+| `modelThinkingLevels`     | object                                                                  | 无           | 按模型设置启动 thinking level，键为精确的 `provider/modelId`。                                                                                        |
+| `thinkingBudgets`         | object                                                                  | 内置预算     | `minimal`、`low`、`medium` 和 `high` thinking level 的 Token 预算。                                                                                   |
+| `enabledModels`           | `string[]`                                                              | 所有可用模型 | 用于启动选择和模型循环的模型匹配模式。格式与 `--models` 相同。                                                                                        |
+| `hideThinkingBlock`       | boolean                                                                 | `false`      | 在转录中隐藏 thinking 块。                                                                                                                            |
+| `notices.cacheMisses`     | boolean                                                                 | `false`      | 当响应重新计费 Prompt 缓存的很大一部分时显示通知，例如切换模型或空闲间隔之后。                                                                        |
+| `notices.cacheWarming`    | boolean                                                                 | `false`      | 显示缓存预热请求的费用。                                                                                                                              |
+| `notices.compactionCosts` | boolean                                                                 | `false`      | 显示压缩和分支摘要的费用。                                                                                                                            |
+| `notices.reasoningDrops`  | boolean                                                                 | `false`      | 当 Provider 从请求中丢弃 reasoning 项时显示通知，例如前缀不匹配后的 OpenAI reasoning 项，或恢复期间的 Anthropic thinking 块。                         |
+| `cacheWarming`            | `"off" \| "streaming" \| "idle"`                                        | `"idle"`     | 在活动运行期间保持符合条件的 Provider Prompt 缓存温暖；设为 `"idle"` 时，运行之间最多保持 30 分钟。`"streaming"` 只在活动运行期间预热。仅限全局设置。 |
 
 缓存预热只在模型声明了缓存时长，且 Pi 估计可避免至少 $0.05 缓存未命中成本时运行。刷新用量计入会话总量，但不进入模型上下文。`/session` 显示下一次决策；扩展可以用 `cache_warming_decision` 覆盖它。见 [Prompt 缓存时长](models.md#prompt-cache-lifetimes)。
 
@@ -175,12 +178,11 @@ Shell 设置见 [Shell 别名](shell-aliases.md)，包管理器行为见 [Pi 包
 
 内置扩展在 `extensions` 中名为 `builtin:mcp`、`builtin:llama.cpp`、`builtin:codemode` 和 `builtin:tool-search`。它们默认加载；`-builtin:mcp` 禁用其中一个。项目设置中的 `+builtin:<name>` 或 `-builtin:<name>` 条目会覆盖用户设置。`pi config` 把它们列在 Built-in 下。`--no-extensions` 也会禁用它们，`-e builtin:<name>` 显式加载其中一个。
 
-## 更新、遥测与警告
+## 更新与警告
 
 | 设置                           | 类型    | 默认值  | 说明                                                                  |
 | ------------------------------ | ------- | ------- | --------------------------------------------------------------------- |
 | `collapseChangelog`            | boolean | `false` | 更新后显示精简的 changelog。也会把扩展包 changelog 精简为每个包一行。 |
-| `enableInstallTelemetry`       | boolean | `true`  | 启用匿名安装/更新上报和选定的 Provider 归属 header。不控制更新检查。  |
 | `enableAnalytics`              | boolean | `false` | 选择加入分析数据共享。目前只由实验性的首次运行设置使用。              |
 | `warnings.anthropicExtraUsage` | boolean | `true`  | 当 Anthropic 订阅认证可能使用付费额外用量时警告。                     |
 

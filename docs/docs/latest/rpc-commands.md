@@ -517,7 +517,7 @@
 }
 ```
 
-如果输出被截断，会包含 `fullOutputPath`：
+如果输出被截断，会包含 `fullOutputPath`；完整输出无法保存时（例如临时目录已满）则包含 `fullOutputError` 和原因：
 
 ```json
 {

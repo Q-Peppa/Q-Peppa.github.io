@@ -2,7 +2,7 @@
 
 > 本页面是 [Pi 官方文档](https://pi.dev/docs/latest/codemode) 的中文翻译。仅供学习参考。
 
-`codemode` 工具让模型编写 JavaScript 脚本，调用 pi 的其他工具，并运行非 LLM 模型（例如分类器和图片模型）。只有脚本的输出会到达模型，因此脚本可以并行运行调用，并在模型看到之前过滤大量结果。如何打开它，见[启用 codemode](cli.md#enable-codemode)。
+`codemode` 工具让模型编写 JavaScript 脚本，调用 pi 的其他工具，并运行非 LLM 模型（例如决策模型和图片模型）。只有脚本的输出会到达模型，因此脚本可以并行运行调用，并在模型看到之前过滤大量结果。如何打开它，见[启用 codemode](cli.md#enable-codemode)。
 
 <a id="scripts"></a>
 
@@ -48,7 +48,7 @@
 
 调用解析成什么取决于工具：
 
-- 带 output schema 的工具解析为结构化值。`bash` 解析为 `{ output, truncated, full_output_path?, exit_code, wall_time_seconds }`，非零退出码也如此。它的 `output` 不受模型看到的 2000 行或 50KB 限制：最多保留 1 MiB，更长的输出在省略标记两侧保留首尾各 512 KiB，并设置 `truncated`，完整输出在 `full_output_path`。
+- 带 output schema 的工具解析为结构化值。`bash` 解析为 `{ output, truncated, full_output_path?, full_output_error?, exit_code, wall_time_seconds }`，非零退出码也如此。它的 `output` 不受模型看到的 2000 行或 50KB 限制：最多保留 1 MiB，更长的输出在省略标记两侧保留首尾各 512 KiB，并设置 `truncated`，完整输出在 `full_output_path`。完整输出无法保存时（例如临时目录已满），`full_output_error` 说明原因，`output` 只保留截留的尾部。
 - MCP 工具解析为它们的 `CallToolResult`，包括 `isError` 和 `structuredContent`。
 - `read` 解析为文件的文本；对图片则解析为 `image()` 能展示的图片块 `{ type: "image", data, mimeType, note }`。`data` 是模型会看到的 base64 图片，`note` 是随附的文本，例如缩放提示。
 - 其他工具（例如 `edit` 和 `write`）解析为文本输出。
@@ -71,7 +71,7 @@ store 用于 ID、游标或摘要这类小状态。单个值的 JSON 最多 2621
 
 ## 模型
 
-`models` 访问模型目录，并用会话凭证运行非 LLM 模型：分类器（针对 JSON 状态回答带类型的问题，某些模型还能处理图片）和图片模型（生成图片）。聊天模型会被列出，但不能从脚本运行。有哪些分类器和图片模型，见[使用分类器模型](models.md#use-classifier-models) 和 [使用图片模型](models.md#use-image-models)。
+`models` 访问模型目录，并用会话凭证运行非 LLM 模型：决策模型（类型 `"classifier"`，针对 JSON 状态回答带类型的问题，某些模型还能处理图片）和图片模型（生成图片）。聊天模型会被列出，但不能从脚本运行。有哪些决策模型和图片模型，见[使用决策模型](models.md#use-decision-models) 和 [使用图片模型](models.md#use-image-models)。
 
 ```ts
 type ModelType = 'chat' | 'image' | 'classifier';
@@ -98,7 +98,7 @@ declare const models: {
   /** Answer `context.questions` about `context.state`; answers are in `result.answers` by question ID. */
   classify(model: ModelInfo, context: ClassifierContext): Promise<ClassifierResult>;
   /** Generate images from `context.input` text and image blocks; show `result.output` blocks with image(). Can take minutes. */
-  generateImages(model: ModelInfo, context: ImagesContext): Promise<ImagesResult>;
+  generateImages(model: ModelInfo, context: ImagesContext, options?: ImagesOptions): Promise<ImagesResult>;
 };
 ```
 
@@ -134,6 +134,8 @@ interface ClassifierResult {
   /** Answers by question ID. */
   answers: Record<string, ClassifierAnswer>;
   usage?: ModelUsage;
+  /** Provider 报告时的响应 ID，例如 OpenRouter 的 generation ID。 */
+  responseId?: string;
   stopReason: 'stop' | 'error' | 'aborted';
   errorMessage?: string;
 }
@@ -179,7 +181,7 @@ return results.map((result, i) =>
 );
 ```
 
-`input` 包含 `"image"` 的分类器也能判断图片。`tools.read()` 会把图片文件返回为图片块，`images` 接受这种块。当 `images` 非空时，其他分类器会返回错误结果。
+`input` 包含 `"image"` 的决策模型也能判断图片。`tools.read()` 会把图片文件返回为图片块，`images` 接受这种块。当 `images` 非空时，其他决策模型会返回错误结果。
 
 ```js
 const luna = await models.getModelOfType('classifier', 'openai', 'gpt-6-luna');
@@ -207,6 +209,13 @@ interface ImagesContext {
   input: (TextBlock | ImageBlock)[];
 }
 
+interface ImagesOptions {
+  /** 期望的宽高比，例如 `"1:1"`、`"16:9"`、`"4:3"`、`"9:16"`。 */
+  aspectRatio?: string;
+  /** 期望的分辨率：`"1K"`、`"2K"` 或 `"4K"`。不支持 `"1024x1536"` 这类像素尺寸。 */
+  size?: string;
+}
+
 interface ImagesResult {
   provider: string;
   model: string;
@@ -222,6 +231,7 @@ type TextBlock = { type: 'text'; text: string };
 type ImageBlock = { type: 'image'; data: string; mimeType: string };
 ```
 
+选项原样发给 Provider。哪些值有效取决于模型；Provider 可能对不支持的值返回错误结果。其他选项键会抛出。
 用 `image(block)` 展示生成的图片。不要用 `text()`、`console` 或 `return` 打印 `data`：它很大，模型也无法当文本读。`image()` 还会把每张图片保存到临时文件，并把路径放进结果，所以之后的轮次可以复制或移动该文件。
 
 ```js

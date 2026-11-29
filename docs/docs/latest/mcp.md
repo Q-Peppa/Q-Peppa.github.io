@@ -72,6 +72,7 @@ HTTP 服务器使用 `url`、`headers` 和 `oauth`（见 [用 OAuth 认证](#aut
 两种服务器都支持：
 
 - `timeout`：每请求超时秒数（默认 60）。进度通知会重置计时。
+- `protocol`：`"2026-07-28"` 表示只使用无状态 MCP 修订（见[协议版本](#protocol-versions)）。默认：`"auto"`。
 - `enabled: false`：保留条目但不连接。
 - `exposure` 和 `toolExposure`：控制工具如何到达模型（见 [控制工具暴露](#control-tool-exposure)）。
 - `description`：一句话说明服务器提供什么。它会把服务器列在系统 Prompt 中（见 [控制工具暴露](#control-tool-exposure)），tool search 用它给该服务器的工具排序，codemode 的 `describeNamespace()` 会返回它。不设时，服务器连上后使用服务器 instructions 的第一行。
@@ -106,6 +107,18 @@ Pi 在启动后报告一次配置错误、连接失败和需要登录的情况�
 Pi 在会话启动时在后台连接每个已启用的服务器。服务器的工具在连上后出现；`codemode` 描述不列出它们，因此服务器连接时描述不会变。第一次 Prompt 只为带 `direct` 工具的服务器等待最多 10 秒，因为这些工具必须声明在请求中。其他服务器在需要时才等待：codemode 脚本会等待它点名的服务器（`mcp__<server>`），并在调用 `searchTools()` 或读取 `ALL_TOOLS` 时等待全部；`tool_search` 和资源工具也会等待全部。HTTP 网络错误和瞬时状态（408、429、5xx）会重试两次。掉线显示为 disconnected，并在下次调用时重连。服务器宣布工具列表变更时，新工具会被加入，撤回的工具变为不可达。
 
 停止 stdio 服务器时会关闭它的 stdin，向进程组发送 SIGTERM，然后发送 SIGKILL。这样也会停掉通过 `npx` 或 `uvx` 等包装器启动的服务器。
+
+<a id="protocol-versions"></a>
+
+### 协议版本
+
+MCP `2026-07-28` 是无状态修订，没有更早修订的 `initialize` 握手。Pi 对每个连接都先发 `initialize`，更早修订的服务器期望如此，因此它们和以前一样工作。同时支持两种修订的服务器会应答它并使用更早的修订：更旧的服务器对任何不认识的请求都会中断（mcp 1.9.4 之前的 Python 服务器会停止应答），所以 pi 不会再问它们是否也支持 `2026-07-28`。
+
+拒绝 `initialize` 的服务器会收到 `server/discover`，并用 `2026-07-28` 与之对话。拒绝 `initialize` 后退出的 stdio 服务器，或在该进程上拒绝 `server/discover` 的，会再用 `2026-07-28` 启动一次。
+
+设置 `"protocol": "2026-07-28"`，即可对同时支持两种修订的服务器使用无状态修订。
+
+对 `2026-07-28` 服务器，pi 会应答它们对工作区根目录的请求，并使要求其他输入（elicitation 或 sampling）的工具调用失败，pi 不支持这些。Pi 在 `subscriptions/listen` 流上跟随它们的工具列表变更，流结束时会重新打开。
 
 ## 从其他客户端迁移配置
 

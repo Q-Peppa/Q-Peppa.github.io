@@ -115,6 +115,20 @@ Pi 直接集成 llama.cpp router。Router 会发现 GGUF 文件并按需加载�
 
 在公布的区间中选择保守的一端。当前层级没有时长数据的模型不具备缓存预热资格。`modelOverrides` 条目可以为内置或扩展模型设置 `inputLimits` 或 `promptCache`，包括通过已验证代理访问的模型。见 [`cacheWarming`](settings.md#model-and-thinking)。
 
+### 映射 thinking 级别
+
+用 `thinkingLevelMap` 选择 `/thinking` 提供哪些 thinking 级别，以及 Pi 为每一级发送的 Provider 值：
+
+```json
+{
+  "id": "reasoning-model",
+  "reasoning": true,
+  "thinkingLevelMap": { "minimal": null, "xhigh": "xhigh", "max": "max" }
+}
+```
+
+字符串会作为 effort 值发给 Provider，`null` 隐藏该级别。未列出的级别对 `off` 到 `high` 使用 Provider 的默认值。`xhigh` 和 `max` 需显式开启：只有映射给出字符串时 Pi 才会提供它们，且该字符串必须是 Provider 接受的值。在 `models.json` 中设置该映射，可以写在自定义模型上，或写在内置模型的 `modelOverrides` 条目里，不要写在 `settings.json` 中。
+
 <a id="configure-sampling-by-thinking-level"></a>
 
 ### 按 thinking 层级配置采样
@@ -146,10 +160,11 @@ Pi 先对不支持的 thinking level 做钳制，然后按此顺序合并模型 
 兼容性设置应当描述端点请求或响应行为中已验证的差异。不要仅因为某个端点宣称兼容 OpenAI 或 Anthropic 就开启这些设置。
 
 <a id="use-classifier-models"></a>
+<a id="use-decision-models"></a>
 
-## 使用分类器模型
+## 使用决策模型
 
-分类器模型不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，并通过 GitHub Copilot 提供 Microsoft-Decision-1：
+决策模型（在 Pi 的 API 中列在 `classifier` 模型类型下）不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，并通过 GitHub Copilot 提供 GPT-6 Luna Decisions 和 Microsoft-Decision-1：
 
 | Provider                | 模型 ID                                                                                                                              | 认证                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
@@ -159,13 +174,15 @@ Pi 先对不支持的 thinking level 做钳制，然后按此顺序合并模型 
 | `vercel-ai-gateway`     | `typesafe-ai/jev`                                                                                                                    | `AI_GATEWAY_API_KEY`                            |
 | `opencode`              | `jev-1.13`、`jev-1.13-free`                                                                                                          | `OPENCODE_API_KEY`                              |
 | `openai`                | `gpt-6-luna`                                                                                                                         | `OPENAI_API_KEY`                                |
-| `github-copilot`        | `microsoft-decision-1`                                                                                                               | `COPILOT_GITHUB_TOKEN` 或 `/login`              |
+| `github-copilot`        | `gpt-6-luna-decisions`、`microsoft-decision-1`                                                                                       | `COPILOT_GITHUB_TOKEN` 或 `/login`              |
 
-[llama.cpp router](llama-cpp.md#classification) 上的 chat 模型也会列为分类器模型。
+[llama.cpp router](llama-cpp.md#classification) 上的 chat 模型也会列在 `classifier` 模型类型下。
 
 OpenAI 的 Decisions API 需要 API key。Sign in with ChatGPT 凭证对它无效，所以当 `openai` 通过 `/login` 登录时，即使设置了 `OPENAI_API_KEY`，`gpt-6-luna` 也不会被列为可用；请先登出 `openai` 再使用该 key。该 API 拒绝超过 922K Token 的输入，但运行时间超过约五秒的请求（目前大致超过 600K 输入 Token）会以网关超时失败。
 
-分类器模型不会出现在 `/model` 中。模型通过 [`codemode`](cli.md#enable-codemode) 工具到达它们；除非某个 MCP 服务器打开了它，否则它是关闭的。在[设置](settings.md#tools)中用 `"defaultTools": ["+codemode"]` 启用。脚本随后用 `models.getAvailableOfType("classifier")` 列出分类器模型，并调用 `models.classify(model, { state, questions })`：
+账号能用哪些 GitHub Copilot 决策模型取决于套餐：Microsoft-Decision-1 只限于 Business 和 Enterprise，组织也可以关掉模型。使用 `/login` 时，pi 只列出该账号 Copilot 模型目录中的决策模型。使用 `COPILOT_GITHUB_TOKEN` 时两者都会列出。
+
+决策模型不会出现在 `/model` 中。模型通过 [`codemode`](cli.md#enable-codemode) 工具到达它们；除非某个 MCP 服务器打开了它，否则它是关闭的。在[设置](settings.md#tools)中用 `"defaultTools": ["+codemode"]` 启用。脚本随后用 `models.getAvailableOfType("classifier")` 列出决策模型，并调用 `models.classify(model, { state, questions })`：
 
 ```js
 const jev = await models.getModelOfType('classifier', 'typesafe', 'jev-latest');
@@ -184,27 +201,29 @@ return result.answers;
 
 [Codemode](codemode.md#classify) 描述了问题和答案的类型。
 
-`input` 包含 `"image"` 的分类器模型还会判断通过 `images` 传入的图片；其他分类器模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，每次请求最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
+`input` 包含 `"image"` 的决策模型还会判断通过 `images` 传入的图片；其他决策模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，每次请求最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
 
-每个 System One 服务用自己的请求格式接收图片，由模型的 `compat.imageInput` 设置。内置模型会设置它，因此覆盖 Provider 的 `baseUrl` 会保留它。代理其他服务分类器的自定义 Provider 在 `models.json` 的 Provider 级 `compat` 中设置它（见 [System One 兼容性](models-configuration.md#typesafe-system-one)）。OpenRouter 尤其会以 TypeSafe 的格式应答且不报错，但会丢掉图片。
+每个 System One 服务用自己的请求格式接收图片，由模型的 `compat.imageInput` 设置。内置模型会设置它，因此覆盖 Provider 的 `baseUrl` 会保留它。代理其他服务决策模型的自定义 Provider 在 `models.json` 的 Provider 级 `compat` 中设置它（见 [System One 兼容性](models-configuration.md#typesafe-system-one)）。OpenRouter 尤其会以 TypeSafe 的格式应答且不报错，但会丢掉图片。
 
-当服务报告 Token 数时（所有 System One 服务都会），`result.usage` 会带上它们及其费用。Pi 把脚本的分类器调用用量加到 `codemode` 工具结果上，因此会计入页脚和 `/session` 的会话费用。费用使用模型目录中的价格；没有价格的模型（例如 TypeSafe 直接的 `jev-latest`）报告 Token 但不计费。
+当服务报告 Token 数时（所有 System One 服务都会），`result.usage` 会带上它们及其费用。Pi 把脚本的 `classify()` 调用用量加到 `codemode` 工具结果上，因此会计入页脚和 `/session` 的会话费用。费用使用模型目录中的价格；没有价格的模型（例如 TypeSafe 直接的 `jev-latest`）报告 Token 但不计费。
 
-扩展通过 `ctx.modelRegistry.classify()` 调用分类器，不经过 codemode。[虚拟模型](virtual-models.md#route-requests)可以用它们来路由请求；见 `jev-router.ts` 示例。
+扩展通过 `ctx.modelRegistry.classify()` 调用决策模型，不经过 codemode。[虚拟模型](virtual-models.md#route-requests)可以用它们来路由请求；见 `jev-router.ts` 示例。
 
 <a id="use-image-models"></a>
 
 ## 使用图片模型
 
-图片模型根据 Prompt 和可选的输入图片生成图片。Pi 把 OpenRouter 的图片模型（例如 `google/gemini-2.5-flash-image` 和 `black-forest-labs/flux.2-pro`）列在 `openrouter` Provider 下；它们使用与聊天模型相同的 `OPENROUTER_API_KEY` 或 `/login` 凭证。
+图片模型根据 Prompt 和可选的输入图片生成图片。Pi 列出 OpenRouter 的图片模型（例如 `google/gemini-2.5-flash-image` 和 `black-forest-labs/flux.2-pro`）和 Radius 的图片模型（组织启用时）；各自使用与其聊天模型相同的 API key 或 `/login` 凭证。
 
-和分类器模型一样，图片模型不会出现在 `/model` 中。模型通过 [`codemode`](cli.md#enable-codemode) 工具到达它们。脚本用 `models.getAvailableOfType("image")` 列出它们，并调用 `models.generateImages(model, { input })`。结果的 `output` 保存 base64 图片块，`image()` 把它们附加到 `codemode` 结果上，模型就能看到：
+和决策模型一样，图片模型不会出现在 `/model` 中。模型通过 [`codemode`](cli.md#enable-codemode) 工具到达它们。脚本用 `models.getAvailableOfType("image")` 列出它们，并调用 `models.generateImages(model, { input }, options?)`。结果的 `output` 保存 base64 图片块，`image()` 把它们附加到 `codemode` 结果上，模型就能看到：
 
 ```js
 const painter = await models.getModelOfType('image', 'openrouter', 'google/gemini-2.5-flash-image');
-const result = await models.generateImages(painter, {
-  input: [{ type: 'text', text: 'A red fox in the snow, watercolor' }],
-});
+const result = await models.generateImages(
+  painter,
+  { input: [{ type: 'text', text: 'A red fox in the snow, watercolor' }] },
+  { aspectRatio: '16:9', size: '2K' },
+);
 if (result.stopReason !== 'stop') return result.errorMessage;
 for (const block of result.output) if (block.type === 'image') image(block);
 ```

@@ -356,7 +356,7 @@ flowchart TD
 2. `context_with_system`（可修改完整转录）
 3. `before_provider_headers`（可修改请求头）
 4. `before_provider_request`（可检查或替换负载）
-5. `after_provider_response`（状态和标头，在消费流之前）
+5. `after_provider_response`（每次 HTTP 响应的状态和标头，包括错误和重试；成功响应在消费其流之前触发）
 6. `provider_stream_event`（原始解析后的流事件），以及 assistant 消息的 `message_start` / `message_update` / `message_end`
 
 会执行的工具调用按顺序运行这些钩子：
@@ -890,7 +890,7 @@ pi.on('before_provider_request', (event, ctx) => {
 
 #### after_provider_response
 
-在收到 HTTP 响应后、消费其流内容前触发。处理程序按扩展加载顺序运行。
+Provider 收到的每次 HTTP 响应都会触发，包括错误响应（4xx/5xx）和重试请求的响应，因此一次请求可能触发多次。成功响应在消费其流内容前触发。处理程序按扩展加载顺序运行。
 
 ```typescript
 pi.on('after_provider_response', (event, ctx) => {
@@ -902,7 +902,7 @@ pi.on('after_provider_response', (event, ctx) => {
 });
 ```
 
-标头的可用性取决于 Provider 和传输层。抽象 HTTP 响应的 Provider 可能不会暴露标头。
+覆盖范围取决于 Provider 和传输层。有些 Provider 报告空标头，或只报告部分响应。已经开始的 SSE 流内部到达的错误不会触发它，WebSocket 传输也不会，包括未能打开的 WebSocket 连接。
 
 #### provider_stream_event
 
@@ -1240,7 +1240,7 @@ ctx.sessionManager.getLeafId(); // 当前叶子条目 ID
 
 `streamSimple()` 返回 `AssistantMessageEventStream`。迭代它以获取响应事件，并 await `.result()` 获得最终消息。设置失败会产生错误事件和错误结果。
 
-对于非聊天模型，`findOfType()`、`getModelsOfType()`、`getAvailableOfType()` 和 `getModelOfType()` 查找图片和分类器模型，`classify()` 和 `generateImages()` 调用它们。见[使用分类器模型](models.md#use-classifier-models)和[使用图片模型](models.md#use-image-models)。
+对于非聊天模型，`findOfType()`、`getModelsOfType()`、`getAvailableOfType()` 和 `getModelOfType()` 查找图片和决策（`"classifier"`）模型，`classify()` 和 `generateImages()` 调用它们。见[使用决策模型](models.md#use-decision-models)和[使用图片模型](models.md#use-image-models)。
 
 ### ctx.signal
 
@@ -2924,6 +2924,18 @@ if (confirmed) {
 ```
 
 完整示例请参见 [examples/extensions/timed-confirm.ts](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/timed-confirm.ts)。
+
+<a id="program-status-kind"></a>
+
+#### 程序状态种类
+
+对话框等待时，支持[程序状态](terminal-setup.md#program-status)的终端会把 pi 显示为阻塞，消息是标题的第一行。`confirm()` 报告 `"permission"`，`select()` 和 `input()` 报告 `"question"`。对话框在问别的事情时传入 `blockedKind`，例如一个用来批准操作的 select：
+
+```typescript
+const choice = await ctx.ui.select('Deploy to production?', ['Deploy', 'Deploy and tag', 'Cancel'], {
+  blockedKind: 'permission', // "permission" | "question" | "auth"
+});
+```
 
 ### 组件、状态和底部栏
 

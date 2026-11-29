@@ -23,7 +23,8 @@ Pi 按以下顺序解析 Bash：
 1. `~/.pi/agent/settings.json` 中的 `shellPath`
 2. `%ProgramFiles%\Git\bin\bash.exe` 处的 Git Bash
 3. `%ProgramFiles(x86)%\Git\bin\bash.exe` 处的 Git Bash
-4. `PATH` 上的 `bash.exe`，包括 Cygwin、MSYS2 或旧的 WSL Bash
+4. `PATH` 上 `git.exe` 所属的 Git for Windows 安装中的 Git Bash，无论装在哪里（Git 2.47 或更新）
+5. `PATH` 上的 `bash.exe`，包括 Cygwin、MSYS2 或旧的 WSL Bash
 
 启动 Pi 并输入下面的命令来验证 Shell：
 
