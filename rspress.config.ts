@@ -159,6 +159,7 @@ export default defineConfig({
             { text: '环境变量', link: '/docs/latest/environment-variables' },
             { text: '快捷键', link: '/docs/latest/keybindings' },
             { text: 'Providers', link: '/docs/latest/providers' },
+            { text: '订阅', link: '/docs/latest/subscriptions', tag: 'new' },
             { text: '会话格式', link: '/docs/latest/session-format' },
             { text: '压缩与分支摘要', link: '/docs/latest/compaction' },
             { text: 'JSON 事件流', link: '/docs/latest/json' },

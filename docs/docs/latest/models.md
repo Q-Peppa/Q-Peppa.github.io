@@ -8,7 +8,7 @@
 
 | 你拥有的                             | 推荐的设置                           |
 | ------------------------------------ | ------------------------------------ |
-| 受支持的订阅                         | 通过 `/login` 登录                   |
+| 受支持的[订阅](subscriptions.md)     | 通过 `/login` 登录                   |
 | Provider API Key                     | 通过 `/login` 保存，或设置其环境变量 |
 | 本地 GGUF 模型                       | 把 Pi 连接到 llama.cpp router        |
 | OpenAI、Anthropic 或 Google 兼容端点 | 把它加入 `models.json`               |
@@ -164,17 +164,19 @@ Pi 先对不支持的 thinking level 做钳制，然后按此顺序合并模型 
 
 ## 使用决策模型
 
-决策模型（在 Pi 的 API 中列在 `classifier` 模型类型下）不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，并通过 GitHub Copilot 提供 GPT-6 Luna Decisions 和 Microsoft-Decision-1：
+决策模型（在 Pi 的 API 中列在 `classifier` 模型类型下）不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，通过 GitHub Copilot 提供 GPT-6 Luna Decisions 和 Microsoft-Decision-1，通过 OpenCode Zen 和 Go 提供 Gemini Decision 1 和 GPT-6 Luna Decision，以及 Baseten 的 bison-1、groundhog-1、elephant-1、mammoth-1 和 joey-1：
 
-| Provider                | 模型 ID                                                                                                                              | 认证                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `typesafe`              | `jev-latest`                                                                                                                         | `TYPESAFE_API_KEY`                              |
-| `openrouter`            | `typesafe/jev-1.13`、`typesafe/jev-1.14`、`~typesafe/jev-latest`、`cloudflare/clef`、`cloudflare/clef-flash`、`cloudflare/clef-omni` | `OPENROUTER_API_KEY` 或 `/login`                |
-| `cloudflare-workers-ai` | `typesafe/jev`、`typesafe/jev-1.14.0`、`@cf/cloudflare/clef`、`@cf/cloudflare/clef-flash`、`@cf/cloudflare/clef-omni`                | `CLOUDFLARE_API_KEY` 和 `CLOUDFLARE_ACCOUNT_ID` |
-| `vercel-ai-gateway`     | `typesafe-ai/jev`                                                                                                                    | `AI_GATEWAY_API_KEY`                            |
-| `opencode`              | `jev-1.13`、`jev-1.13-free`                                                                                                          | `OPENCODE_API_KEY`                              |
-| `openai`                | `gpt-6-luna`                                                                                                                         | `OPENAI_API_KEY`                                |
-| `github-copilot`        | `gpt-6-luna-decisions`、`microsoft-decision-1`                                                                                       | `COPILOT_GITHUB_TOKEN` 或 `/login`              |
+| Provider                | 模型 ID                                                                                                                                                                                                                  | 认证                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `typesafe`              | `jev-latest`                                                                                                                                                                                                             | `TYPESAFE_API_KEY`                              |
+| `openrouter`            | `typesafe/jev-1.13`、`typesafe/jev-1.14`、`~typesafe/jev-latest`、`cloudflare/clef`、`cloudflare/clef-flash`、`cloudflare/clef-omni`                                                                                     | `OPENROUTER_API_KEY` 或 `/login`                |
+| `cloudflare-workers-ai` | `typesafe/jev`、`typesafe/jev-1.14.0`、`@cf/cloudflare/clef`、`@cf/cloudflare/clef-flash`、`@cf/cloudflare/clef-omni`                                                                                                    | `CLOUDFLARE_API_KEY` 和 `CLOUDFLARE_ACCOUNT_ID` |
+| `vercel-ai-gateway`     | `typesafe-ai/jev`                                                                                                                                                                                                        | `AI_GATEWAY_API_KEY`                            |
+| `opencode`              | `jev-1.13`、`jev-1.13-free`、`jev-1.14`、`gemini-decision-1`、`gpt-6-luna-decision`                                                                                                                                      | `OPENCODE_API_KEY`                              |
+| `opencode-go`           | `jev-1.14`、`gemini-decision-1`、`gpt-6-luna-decision`                                                                                                                                                                   | `OPENCODE_API_KEY`                              |
+| `openai`                | `gpt-6-luna`                                                                                                                                                                                                             | `OPENAI_API_KEY`                                |
+| `baseten`               | `decision-models/baseten-bison-latest`、`decision-models/baseten-groundhog-latest`、`decision-models/baseten-elephant-9b-latest`、`decision-models/baseten-mammoth-27b-latest`、`decision-models/baseten-joey-2b-latest` | `BASETEN_API_KEY`                               |
+| `github-copilot`        | `gpt-6-luna-decisions`、`microsoft-decision-1`                                                                                                                                                                           | `COPILOT_GITHUB_TOKEN` 或 `/login`              |
 
 [llama.cpp router](llama-cpp.md#classification) 上的 chat 模型也会列在 `classifier` 模型类型下。
 
@@ -201,7 +203,7 @@ return result.answers;
 
 [Codemode](codemode.md#classify) 描述了问题和答案的类型。
 
-`input` 包含 `"image"` 的决策模型还会判断通过 `images` 传入的图片；其他决策模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，每次请求最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
+`input` 包含 `"image"` 的决策模型还会判断通过 `images` 传入的图片；其他决策模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef、Baseten 模型，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，每次请求最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
 
 每个 System One 服务用自己的请求格式接收图片，由模型的 `compat.imageInput` 设置。内置模型会设置它，因此覆盖 Provider 的 `baseUrl` 会保留它。代理其他服务决策模型的自定义 Provider 在 `models.json` 的 Provider 级 `compat` 中设置它（见 [System One 兼容性](models-configuration.md#typesafe-system-one)）。OpenRouter 尤其会以 TypeSafe 的格式应答且不报错，但会丢掉图片。
 

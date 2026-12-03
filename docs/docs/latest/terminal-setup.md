@@ -273,7 +273,7 @@ Pi 用[程序状态协议（OSC 7501）](https://www.superlogical.com/rex/docs/b
 
 Pi 用 [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume) 告诉终端在终端重启后如何把会话带回来。支持它的终端会在环境中设置 `OSC7577_TOKEN`；只有设置了它，Pi 才会报告。
 
-这条命令包含恢复会话所需的一切，因为终端运行它时没有 Pi 的环境：会话 ID，文件夹不是默认值时的 `--agent-dir` 和 `--session-dir`，以及 Pi 启动时按输入原样带上的限制和资源标志（工具、扩展、Skill、Prompt 模板、主题、上下文文件、系统 Prompt、项目信任、`--models`）。例如 `pi --session <id> -t read,grep`。终端在会话目录中运行它。其他标志会省略，因为会话自己保留模型、thinking 级别和名称。退出时 Pi 打印的命令与此相同，但不重复这些标志。
+这条命令包含恢复会话所需的一切，因为终端运行它时没有 Pi 的环境：会话 ID（从会话目录外部打开的会话则是文件路径），文件夹不是默认值时的 `--agent-dir` 和 `--session-dir`，以及 Pi 启动时按输入原样带上的限制和资源标志（工具、扩展、Skill、Prompt 模板、主题、上下文文件、系统 Prompt、项目信任、`--models`）。例如 `pi --session <id> -t read,grep`。终端在会话目录中运行它。其他标志会省略，因为会话自己保留模型、thinking 级别和名称。退出时 Pi 打印的命令与此相同，但不重复这些标志。
 
 启动、恢复或 fork 会话时，以及新会话有了第一条消息之后，Pi 会更新这条命令。新会话还没有消息时、退出时（`Ctrl+D`、按两次 `Ctrl+C`、`/quit`），以及 Pi 带着标志启动后你打开另一个目录的会话时（标志里的相对路径会指向别处），Pi 会移除这条命令。终端关闭或重启并结束 Pi 时，Pi 会把命令留在原地，以便终端恢复它。
 

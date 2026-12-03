@@ -9,6 +9,8 @@
 
 用 `/login [provider]` 查看某个 Provider 支持的方式。Amazon Bedrock 和 Google Vertex AI 也可以使用环境中的云凭证。
 
+要用已经付费的套餐，见[订阅](subscriptions.md)。
+
 ## 以交互方式认证
 
 运行 `/login` 并选择一个 Provider。Pi 会引导你完成它的 OAuth 或 API Key 流程，并把得到的凭证保存到 [`auth.json`](configuration.md#agent-directory)。

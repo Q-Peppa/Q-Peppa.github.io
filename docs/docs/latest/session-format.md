@@ -134,7 +134,7 @@ Assistant 消息会写出产出它们的模型。较新的消息还会记录 `th
 
 ### UsageEntry
 
-记录归属于模型、但不是 assistant 消息且不参与 LLM 上下文的用量。`kind` 是标识该操作的任意字符串；例如缓存预热使用 `"cache_warm"`。
+记录归属于模型、但不是 assistant 消息且不参与 LLM 上下文的用量。`kind` 是标识该操作的任意字符串；例如缓存预热使用 `"cache_warm"`。扩展用 [`pi.appendUsage()`](extensions.md#piappendusagerecord) 写用量条目。
 
 ```json
 {

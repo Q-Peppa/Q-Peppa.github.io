@@ -73,8 +73,8 @@ Pi 暴露具名动作，例如 `app.session.new`，可以为它们分配快捷�
 
 | 快捷键 id                       | 默认值                                          | 说明                          |
 | ------------------------------- | ----------------------------------------------- | ----------------------------- |
-| `tui.editor.deleteCharBackward` | `backspace`                                     | 向后删除一个字符              |
-| `tui.editor.deleteCharForward`  | `delete`、`ctrl+d`                              | 向前删除一个字符              |
+| `tui.editor.deleteCharBackward` | `backspace`、`shift+backspace`                  | 向后删除一个字符              |
+| `tui.editor.deleteCharForward`  | `delete`、`shift+delete`、`ctrl+d`              | 向前删除一个字符              |
 | `tui.editor.deleteWordBackward` | `ctrl+w`、`alt+backspace`                       | 向后删除一个词                |
 | `tui.editor.deleteWordForward`  | `alt+d`、`alt+delete`                           | 向前删除一个词                |
 | `tui.editor.deleteToLineStart`  | `ctrl+u`                                        | 删除到行首                    |

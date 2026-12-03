@@ -1728,6 +1728,25 @@ pi.on('session_start', async (_event, ctx) => {
 });
 ```
 
+<a id="piappendusagerecord"></a>
+
+### pi.appendUsage(record)
+
+记录会话自身消息里没有的模型用量，例如在自己的会话里运行的子代理。用量条目不参与 LLM 上下文，也不显示在转录中，但页脚成本、会话统计以及 `/session` 里按模型的明细会把它们算进去。`kind` 标明来源，`note` 可以再加说明。
+
+```typescript
+// 子代理运行之后，`message` 是子会话最终的 assistant 消息
+pi.appendUsage({
+  kind: 'subagent',
+  provider: message.provider,
+  model: message.model,
+  usage: message.usage,
+  note: 'explorer',
+});
+```
+
+存储格式见 [UsageEntry](session-format.md#usageentry)。
+
 ### pi.setSessionName(name)
 
 设置会话显示名称（在会话选择器中显示，而不是第一条消息）。

@@ -2,6 +2,131 @@
 
 > Pi Coding Agent 及其子包的版本发布记录。
 
+## v1.8.0（2026-12-03）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **[MCP 2026-07-28](/docs/latest/mcp#protocol-versions)** – 对于拒绝 `initialize` 的服务器，或在设置了 `"protocol": "2026-07-28"` 时对任意服务器，Pi 使用无状态 MCP 修订版通信。
+- **[mcp.json schema](/docs/latest/mcp#configure-servers)** – 在 `mcp.json` 中加入 `"$schema": "https://pi.dev/schemas/mcp.schema.json"`，以便编辑器校验和补全。
+- **[`/model` 中未加载的 llama.cpp 模型](/docs/latest/llama-cpp)** – 当路由器自动加载模型时，`/model` 会列出 Hugging Face 缓存和 `--models-dir` 中的模型，而不只是预设。
+- **[OpenRouter `/images` 模型](/docs/latest/codemode#generate-images)** – codemode 图片生成支持只通过 `POST /images` 提供的 OpenRouter 图片模型。
+- **[`pi.appendUsage()`](/docs/latest/extensions#piappendusagerecord)** – 扩展可以记录会话消息里没有的模型用量，例如子代理的用量；页脚成本和会话统计会把它算进去。
+
+不兼容变更
+
+- `getShellConfig()` 对 Git Bash 以及其他 Windows 上的 `bash.exe`（WSL 启动器除外）返回 `commandTransport: "env"`：命令放在新导出的 `SHELL_COMMAND_ENV_VAR` 所命名的环境变量里，而不是跟在 `args` 后面。用 `getShellConfig()` 启动 shell 的扩展必须设置该变量；把命令追加到 `args` 会报错（[#12340](https://github.com/earendil-works/pi/issues/12340)）。
+- 不带 `sessionDir` 的 `SessionManager.open(path)` 现在把新会话（`/new`、`/fork`、`/clone`）创建在该会话 cwd 的默认目录，而不是已打开文件所在文件夹。把该文件夹作为 `sessionDir` 传入可保持旧行为。`usesDefaultSessionDir()` 现在表示是否给了自定义会话目录，而不是比较文件夹。
+- 把 OpenRouter 的 chat-completions 图片 API 从 `openrouter-images` 改名为 `openrouter-chat-images`；`openrouter-images` 现在指 OpenRouter 的 `POST /images` 端点。自定义 `models.json` 里对 chat-completions 图片模型使用 `"api": "openrouter-images"` 的条目必须改为 `openrouter-chat-images`。pi 1.7.0 保存到模型存储里的图片模型会在加载时迁移。
+
+新增
+
+- 添加了 `SessionManager.getCustomSessionDir()`，返回自定义会话目录（`--session-dir`、`PI_CODING_AGENT_SESSION_DIR` 或 `sessionDir` 设置），默认存储时为 `undefined`。
+- 添加了 MCP `2026-07-28`，即无状态修订版。Pi 仍以 `initialize` 启动每个连接，因此现有服务器行为不变。拒绝 `initialize` 的服务器会用 `2026-07-28` 通信，其工具列表变化通过 `subscriptions/listen` 跟踪；拒绝 `initialize` 后退出或拒绝 `server/discover` 的 stdio 服务器会再启动一次。`mcp.json` 里的 `"protocol": "2026-07-28"` 用于同时支持两个修订版的服务器。见[协议版本](/docs/latest/mcp#protocol-versions)。基于 [@dmmulroy](https://github.com/dmmulroy) 的 [#12479](https://github.com/earendil-works/pi/pull/12479)（[#10416](https://github.com/earendil-works/pi/issues/10416)）。
+- 添加了 `pi.appendUsage()`，扩展可以记录会话消息里没有的模型用量，例如子代理的用量；页脚成本和会话统计会把它算进去（[#12654](https://github.com/earendil-works/pi/issues/12654)，基于 [@brightsparc](https://github.com/brightsparc) 的 [introspection-org/pi#2](https://github.com/introspection-org/pi/pull/2)）。
+- 发布了 `mcp.json` 的 JSON schema：加入 `"$schema": "https://pi.dev/schemas/mcp.schema.json"` 即可获得编辑器校验和补全（[#12563](https://github.com/earendil-works/pi/issues/12563)）。
+- 通过新的 `openrouter-images` API，为 codemode 图片生成添加了只通过 `POST /images` 提供的 OpenRouter 图片模型。
+- 添加了来自 OpenCode Go（计入 Go 订阅）和 OpenCode Zen 的决策模型 `jev-1.14`、`gemini-decision-1` 和 `gpt-6-luna-decision`，供 codemode 的 `models.classify()` 和扩展的 `ctx.modelRegistry.classify()` 使用；Zen 的 `jev-1.13` 和 `jev-1.13-free` 现在也接受图片（[#12484](https://github.com/earendil-works/pi/issues/12484)）。
+- 添加了 Baseten 的决策模型（bison-1、groundhog-1、elephant-1、mammoth-1、joey-1），供 codemode 的 `models.classify()` 和扩展的 `ctx.modelRegistry.classify()` 使用（[#12712](https://github.com/earendil-works/pi/issues/12712)）。
+
+变更
+
+- 当路由器自动加载模型时，`/model` 现在会列出 Hugging Face 缓存和 `--models-dir` 中未加载的 llama.cpp 模型，而不只是预设；路由器会在第一次请求时加载所选模型（[#12730](https://github.com/earendil-works/pi/pull/12730) 由 [@julien-c](https://github.com/julien-c) 贡献）。
+- 将 `opencode` 的默认模型从已移除的 `kimi-k2.7-code` 改为 `kimi-k3.1-pro`。
+- 将 `cross-spawn` 更新到 7.1.2，以修复 GHSA-ghv9-86vm-4v8m（在 Windows 上通过 `cmd.exe` 启动批处理文件时的命令注入）。在 Windows 上，带内嵌参数的 MCP `command`（例如 `"npx -y foo"`）现在会被当作一条命令加引号并失败，这在 Linux 上本来就会失败；请把参数放进 `args`（[#12729](https://github.com/earendil-works/pi/issues/12729)）。
+- 将 `minimatch` 更新到 11.0.9，以修复 GHSA-cf2h-pxjq-68xw、GHSA-hqmv-qgp3-jx75 和 GHSA-c859-jr93-m5j4（过长通配符模式编译缓慢，以及模式缓存导致内存增长）。模型选择、包过滤以及 Windows 上 `find` 中展开后超过 100,000 个模式的 glob 现在会报错，而不是挂起。
+
+修复
+
+- 修复了 `/login llama.cpp` 在目录刷新完成前就报告没有加载模型的问题；提示现在会等待刷新完成，并在有模型时指向 `/model`（[#12730](https://github.com/earendil-works/pi/pull/12730) 由 [@julien-c](https://github.com/julien-c) 贡献）。
+- 修复了用另一个工作目录恢复的会话（例如在缺失 cwd 提示中选择 "continue in current cwd"）被当作存放在自定义 `--session-dir` 中的问题：`/new`、`/fork` 和 `/clone` 会保存到旧项目文件夹，`/resume` 的 All 只列出该文件夹，恢复提示会加上 `--session-dir`。这种会话的 `/clone` 和 `/fork` 也会回到缺失的 cwd。打开会话不再创建其会话目录，而是在写入第一个会话文件时创建。从会话目录外部打开的会话（`pi --session <path>`）的恢复提示会给出该路径。基于 [@juanibiapina](https://github.com/juanibiapina) 的 [#11562](https://github.com/earendil-works/pi/pull/11562)。
+- 修复了在不带 WSL 环境变量启动 shell 的终端中（例如从 systemd 用户服务启动）检测不到 WSL 的问题：Windows 默认快捷键（`alt+v` 粘贴图片、`ctrl+q` follow-up）以及页脚对 `/mnt/<drive>` 下仓库的分支轮询现在也会生效，因为所有 WSL 检查共用一套检测，并回退到 `/proc/version`。
+- 修复了 HTML 导出丢掉会话费用里的 `$`、并改动内嵌 highlight.js 的问题，因为插入文件中的 `$$` 和 `$&` 被当成替换模式展开（[#12608](https://github.com/earendil-works/pi/issues/12608)，[#12609](https://github.com/earendil-works/pi/pull/12609) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 codemode 的 `models.classify()` 和 `models.generateImages()` 不传递当前会话 ID 的问题。
+- 修复了预填字段（`/model <term>` 和 `/login <provider>` 搜索、会话重命名、`/tree` 标签，以及带初始值的扩展输入对话框）打开时光标在文本前面的问题，因此 `/model son` 后再输入 `net` 会搜索 `netson`（[#12676](https://github.com/earendil-works/pi/issues/12676)，[#12677](https://github.com/earendil-works/pi/pull/12677) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了会清空或预填输入的对话框（例如 `/login` 步骤和 `/scoped-models` 搜索）中，撤销会跳过被清空或预填的值并恢复更早文本，以及下一次 kill 或 yank 与变更前的文本混在一起的问题。
+- 修复了 `/tree` 分支摘要漏掉被选中的用户或自定义消息的问题。该消息会离开上下文并回到编辑器，因此摘要从未说明被放弃的分支被要求做什么。`session_before_tree` 处理函数现在会在 `preparation.entriesToSummarize` 中收到该消息，`preparation.commonAncestorId` 是它的父消息（[#12576](https://github.com/earendil-works/pi/issues/12576)，[#12577](https://github.com/earendil-works/pi/pull/12577) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了在 `/tree` 中选择当前叶子的用户或自定义消息时什么都不做的问题；现在会移到该消息的父消息，并把文本放进编辑器，和其他用户消息一样。
+- 修复了 Windows 上 Git Bash 中 bash 命令只运行一部分且退出码为 0 的问题，出现在命令长于约 8 KB，或由没有空格的换行分隔单词组成时（[#12340](https://github.com/earendil-works/pi/issues/12340)）。
+- 修复了终端在没有 SIGHUP 的情况下消失（例如 Windows 控制台宿主退出）时 pi 立即退出、不保存被中止的轮次、也不发出 `session_shutdown` 的问题。pi 现在会执行与 SIGHUP 相同的会话清理，但不写终端，并在最多 5 秒后以 129 退出。下次启动会说明 pi 为何退出，例如 `pi exited on ... because its terminal went away (write EPIPE)`。不是来自终端的未捕获 `EPIPE` 或 `EIO`（例如写入已退出的子进程）现在会作为崩溃报告，而不是静默退出（[#12317](https://github.com/earendil-works/pi/issues/12317)）。
+- 修复了声明名为 `tools` 或 `console` 的 `const` 或 `let` 的 codemode 脚本在运行前就以 `SyntaxError: invalid redefinition of parameter name` 失败的问题（[#11878](https://github.com/earendil-works/pi/pull/11878) 由 [@arajkumar](https://github.com/arajkumar) 贡献）。
+- 修复了未配置上下文大小的未加载 llama.cpp 模型得到 128000 Token 上下文窗口的问题：Pi 现在使用路由器为它们报告的训练上下文长度（`GET /models` 中的 `context_length`）。
+- 修复了同一 tick 内到达空闲会话的两次 `prompt()` 都会启动一次运行、导致第二次以 `Agent is already processing a prompt` 失败的问题；第二次 Prompt 现在按其 `streamingBehavior` 排进第一次运行（[#12186](https://github.com/earendil-works/pi/issues/12186)）。
+- 修复了在使用 xterm `modifyOtherKeys` 的终端（xterm、tmux、VS Code、GNOME Terminal、Apple Terminal）中，对话框和搜索框（例如 `/login`、`/resume`、`/model` 和 `/settings`）无法输入移位字符（大写字母、`"`、`:`）的问题，以及这些终端和 Kitty 键盘协议下 `/tree` 搜索忽略按键的问题（[#12727](https://github.com/earendil-works/pi/issues/12727)，[#12728](https://github.com/earendil-works/pi/pull/12728) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 Kitty 键盘协议或 xterm `modifyOtherKeys` 下，对话框、搜索框和 `/tree` 搜索中 Shift+Backspace 和 Shift+Delete 无效的问题；它们现在会像编辑器一样删除，通过 `tui.editor.deleteCharBackward` 和 `tui.editor.deleteCharForward` 的默认绑定（[#12727](https://github.com/earendil-works/pi/issues/12727)）。
+- 修复了 `overlay-test` 和 `overlay-qa-tests` 示例扩展丢掉以 Kitty CSI-u 或 xterm `modifyOtherKeys` 序列发送的按键的问题。
+- 修复了 `pi auth print-api-key` 和 `print-bearer-token` 在带 `--model` 且不带 `--provider`、密钥来自环境变量或 `models.json` 的 `apiKey` 时以 `Model "..." not found` 失败的问题（[#12667](https://github.com/earendil-works/pi/issues/12667)）。
+- 修复了每个已加载的 Skill 都把整份 `SKILL.md` 留在内存中、且每个活动会话一份的问题（[#12649](https://github.com/earendil-works/pi/issues/12649)）。
+- 修复了 OpenAI Codex WebSocket 会话在输出 Token 上限随上下文增长而缩小后，每轮都重发完整历史的问题（[#12444](https://github.com/earendil-works/pi/issues/12444)）。
+- 修复了通过 OpenRouter 或 Bifrost（`openai-completions`）来自 Claude 的 thinking 签名被丢弃或跨 `reasoning_details` 条目合并的问题（[#9534](https://github.com/earendil-works/pi/issues/9534)，[#12615](https://github.com/earendil-works/pi/issues/12615)）。
+- 修复了 Google `MALFORMED_RESPONSE` 停止（`Provider stopped with: MALFORMED_RESPONSE`）不会自动重试的问题（[#12622](https://github.com/earendil-works/pi/issues/12622)）。
+- 修复了 OpenCode Go 的请求体限制（`decoded body exceeds 50331648 bytes`）被重试而不是触发压缩的问题（[#12625](https://github.com/earendil-works/pi/issues/12625)）。
+- 修复了 Amazon Bedrock `Too many tokens` 限流错误不会自动重试的问题（[#12574](https://github.com/earendil-works/pi/pull/12574) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 `upstream_error: upstream SSE stream failed` 网关错误不会自动重试的问题（[#12605](https://github.com/earendil-works/pi/issues/12605)）。
+- 修复了同一进程中第二次为 OpenAI Codex、Anthropic 或 Radius 执行 `/login` 时以 `State mismatch.` 失败并一直等到超时的问题（[#12724](https://github.com/earendil-works/pi/issues/12724)）。
+- 修复了 DeepSeek Prompt 更新以错误形式发送的问题：`deepseek-flash` 现在就地收到更新并保留缓存前缀，`deepseek-v4-pro` 收到一条合并后的前导 Prompt（[#12658](https://github.com/earendil-works/pi/issues/12658)）。
+- 修复了模型省略可选参数时 Groq 以 HTTP 400 `missing properties` 拒绝 tool call 的问题（[#12653](https://github.com/earendil-works/pi/issues/12653)）。
+- 修复了在返回 URL-safe base64 thought signature 的 Gemini 兼容主机上，Gemini 3+ 对 tool call 的后续回复以 `400 INVALID_ARGUMENT` 失败的问题（[#12637](https://github.com/earendil-works/pi/issues/12637)）。
+- 修复了在 GNU screen 下，继承的 `COLORTERM` 声明 truecolor 时 TUI 无颜色渲染的问题；除非 `PI_TRUE_COLOR=1` 或 `terminal.trueColor` 选择启用，否则 pi 现在在那里使用 256 色（[#10618](https://github.com/earendil-works/pi/issues/10618)）。
+- 修复了引用列表在项目符号后丢失引用颜色，以及引用内的 HTML 和 LaTeX 块不使用引用颜色的问题（[#12663](https://github.com/earendil-works/pi/issues/12663)）。
+- 修复了 `@` 文件自动补全把以 `-` 开头的查询当作选项传给 `fd` 的问题，因此 `@-test` 什么都不显示，`@-u` 会列出被忽略的文件（[#12719](https://github.com/earendil-works/pi/issues/12719)，[#12720](https://github.com/earendil-works/pi/pull/12720) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+不兼容变更
+
+- 把 OpenRouter 的 chat-completions 图片 API 从 `openrouter-images` 改名为 `openrouter-chat-images`；`openrouter-images` 现在指 OpenRouter 的 `POST <baseUrl>/images` 端点。
+
+新增
+
+- 为 `ClassifierOptions` 和 `ImagesOptions` 添加了 `sessionId`，由 `pi-decision` 和 `pi-image` 转发。
+- 添加了 `openrouter-images` API（`POST <baseUrl>/images`），用于不在 `/chat/completions` 上提供的 OpenRouter 图片模型，并更新了 OpenRouter 目录源，根据每个模型的 `endpoints` 在 `openrouter-images` 和 `openrouter-chat-images` 之间选择。
+- 添加了决策模型 `jev-1.14`、`gemini-decision-1` 和 `gpt-6-luna-decision`，作为 `opencode-go` 和 `opencode` 的分类器模型，支持文本和图片输入；Zen 的 `jev-1.13` 和 `jev-1.13-free` 现在也接受图片，并有 64K 上下文窗口（[#12484](https://github.com/earendil-works/pi/issues/12484)）。
+- 添加了 Baseten 的决策模型（bison-1、groundhog-1、elephant-1、mammoth-1、joey-1），作为其 System One 端点上的 `baseten` 分类器模型，支持文本和图片输入（[#12712](https://github.com/earendil-works/pi/issues/12712)）。
+
+变更
+
+- 把 OpenRouter 空 `stop` 的重试处理收窄到 `native_finish_reason: "MALFORMED_RESPONSE"`，不再维护 OpenRouter 正常停止原因的允许列表（[#12407](https://github.com/earendil-works/pi/issues/12407)）。
+
+修复
+
+- 当输出 Token 上限随上下文增长而缩小时，保留 OpenAI Codex WebSocket 续写，而不是每轮重发完整历史（[#12444](https://github.com/earendil-works/pi/issues/12444)）。
+- 修复了 `openai-completions` 丢掉只有签名的 `reasoning.text` delta（例如通过 OpenRouter 或 Bifrost 的 Claude 最终 thinking 签名块），以及把 `index` 不同的连续 `reasoning_details` 条目折叠到一起的问题（[#9534](https://github.com/earendil-works/pi/issues/9534)，[#12615](https://github.com/earendil-works/pi/issues/12615)）。
+- 修复了 `google-generative-ai` 和 `google-vertex` 的 `MALFORMED_RESPONSE` 停止（`Provider stopped with: MALFORMED_RESPONSE`）不会自动重试的问题（[#12622](https://github.com/earendil-works/pi/issues/12622)）。
+- 修复了 OpenCode Go 的 48 MiB 请求体限制（HTTP 400 `decoded body exceeds 50331648 bytes`）被当作瞬时错误重试、而不是检测为上下文溢出的问题，会话现在会压缩并恢复（[#12625](https://github.com/earendil-works/pi/issues/12625)）。
+- 修复了 Amazon Bedrock `Too many tokens` 限流错误不会自动重试的问题（[#12574](https://github.com/earendil-works/pi/pull/12574) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了同一进程中再次为 OpenAI Codex、Anthropic 或 Radius 做浏览器登录时以 `State mismatch.` 失败、新登录一直等到超时的问题：关闭 OAuth 回调服务器现在也会关闭浏览器保持打开的连接（[#12724](https://github.com/earendil-works/pi/issues/12724)）。
+- 修复了 DeepSeek Prompt 更新按模型以错误形式发送的问题：`deepseek-flash` 现在在对话中途就地收到更新并保留缓存前缀；`deepseek-v4-pro` 本来就会把后续系统消息移进前导 Prompt，现在收到一条合并后的前导 Prompt（[#12658](https://github.com/earendil-works/pi/issues/12658)）。
+- 修复了模型省略可选参数时 Groq 以 HTTP 400 `missing properties` 拒绝 tool call 的问题：Groq 模型不再使用严格工具 schema，因为 Groq 不会约束 tool call 参数（[#12653](https://github.com/earendil-works/pi/issues/12653)）。
+- 修复了重放时丢掉 URL-safe base64 的 Google thought signature、导致在返回它们的 Gemini 兼容主机上 Gemini 3+ 对每个 tool call 后续都以 `400 INVALID_ARGUMENT` 回答的问题（[#12637](https://github.com/earendil-works/pi/issues/12637)）。
+- 修复了 `upstream_error: upstream SSE stream failed` 网关错误不会自动重试的问题（[#12605](https://github.com/earendil-works/pi/issues/12605)）。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+变更
+
+- `tui.editor.deleteCharBackward` 和 `tui.editor.deleteCharForward` 的默认绑定现在包含 `shift+backspace` 和 `shift+delete`，取代 `Editor` 对这些键的硬编码处理，因此 `Input` 也会用它们删除。
+
+修复
+
+- 修复了在 GNU screen 下，继承的 `COLORTERM` 声明 truecolor 时 TUI 无颜色渲染的问题：除非开启 screen 的 `truecolor` 选项，否则 screen 会丢掉 24 位颜色，因此除非 `PI_TRUE_COLOR=1` 或 `terminal.trueColor` 选择启用，否则 Pi 现在在那里使用 256 色（[#10618](https://github.com/earendil-works/pi/issues/10618)，修复来自 [@dsanchezt22](https://github.com/dsanchezt22) 的 [dsanchezt22/pi#2](https://github.com/dsanchezt22/pi/pull/2)）。
+- 修复了引用列表在每个项目第一行的项目符号后丢失引用颜色，以及引用内的 HTML 和 LaTeX 块使用消息默认颜色而不是引用颜色的问题（[#12663](https://github.com/earendil-works/pi/issues/12663)）。
+- 修复了 `Input.setValue()` 保留旧光标位置而不是把光标移到新值之后的问题，因此输入到预填 `Input` 的文本会出现在预填内容之前（[#12676](https://github.com/earendil-works/pi/issues/12676)，[#12677](https://github.com/earendil-works/pi/pull/12677) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 `Input.setValue()` 不像 `Editor.setText()` 那样成为一步撤销、也不结束当前输入、kill 或 yank 的问题：程序清空后撤销可能跳过被清空的值并恢复更早的文本，下一次 kill 会追加到上一条 kill ring 记录，yank-pop 会删掉新值的字符。
+- 修复了 `Input` 丢掉以 xterm `modifyOtherKeys` 序列发送的移位可打印键（大写字母、`"`、`:`），以及 `decodeKittyPrintable()` / `decodePrintableKey()` 对 Shift+Backspace 和 C1 控制字符返回 DEL 的问题。`decodePrintableKey()` 现在已导出（[#12727](https://github.com/earendil-works/pi/issues/12727)，[#12728](https://github.com/earendil-works/pi/pull/12728) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复了 Kitty 键盘协议或 xterm `modifyOtherKeys` 下 `Input` 中 Shift+Backspace 和 Shift+Delete 无效、而 `Editor` 会用它们删除的问题（[#12727](https://github.com/earendil-works/pi/issues/12727)）。
+- 修复了 `@` 文件自动补全把以 `-` 开头的查询当作选项传给 `fd` 的问题：`@-test` 不显示建议，`@-u` 或 `@--no-ignore` 会列出 `.gitignore` 忽略的文件。也修复了文件名以 `-` 开头时出现 `@src/./-config.ts` 这类建议的问题，fd 10.5 以及 8.3 到 8.4 会给这类文件名加上 `./` 前缀（[#12719](https://github.com/earendil-works/pi/issues/12719)，[#12720](https://github.com/earendil-works/pi/pull/12720) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+
+</details>
+
 ## v1.7.0（2026-11-27）
 
 <details>

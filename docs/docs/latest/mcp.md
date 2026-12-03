@@ -65,9 +65,11 @@ Pi 从 `~/.pi/agent/mcp.json` 读取用户级服务器，从 `.pi/mcp.json` 读�
 }
 ```
 
+在 `mcp.json` 中加入 `"$schema": "https://pi.dev/schemas/mcp.schema.json"`，以便编辑器校验和补全。Pi 加载时会保留未知字段，所以字段名拼错会静默改变行为；schema 会在编辑器里标出它。
+
 stdio 服务器使用 `command`、`args`、`env` 和 `cwd`。相对路径的 `cwd` 相对会话目录解析。`command`、参数或 `cwd` 以 `~/` 开头时表示家目录。
 
-HTTP 服务器使用 `url`、`headers` 和 `oauth`（见 [用 OAuth 认证](#authenticate-with-oauth)）。不支持旧的 SSE 传输。
+HTTP 服务器使用 `url`、`headers`、`oauth`（见 [用 OAuth 认证](#authenticate-with-oauth)）和 `auth`（见 [发送 Provider Token 而不是 OAuth](#send-a-provider-token-instead-of-oauth)）。不支持旧的 SSE 传输。
 
 两种服务器都支持：
 
@@ -152,7 +154,7 @@ Pi 用 Client ID Metadata Document 或注册客户端向授权服务器标识自
 
 凭证属于服务器名加 URL。同一 URL 下不同名称的服务器（例如每个账号一个）各自登录；不同 `mcp.json` 文件中同名同 URL 的服务器共用一次登录。
 
-OAuth 适用于没有 `Authorization` header 的 HTTP 服务器。对于不支持 dynamic client registration 的服务器，配置一个已注册的客户端：
+OAuth 适用于既没有配置 `Authorization` header、也没有配置 `auth` 的 HTTP 服务器。对于不支持 dynamic client registration 的服务器，配置一个已注册的客户端：
 
 ```json
 {
@@ -209,6 +211,22 @@ Pi 通过服务器的受保护资源元数据（RFC 9728）查找授权服务器
 ```
 
 Pi 用该文档代替发现，并按配置信任它，所以只指向你信任的文档。URL 必须使用 HTTPS，`localhost`、`127.0.0.1` 或 `[::1]` 除外。
+
+<a id="send-a-provider-token-instead-of-oauth"></a>
+
+### 发送 Provider Token 而不是 OAuth
+
+对于接受 Pi [Provider](providers.md) 凭证的服务器（也就是你用 `/login` 登录或为其配置了 Key 的 Provider），设置 `auth`，而不是配置 OAuth：
+
+```json
+{
+  "mcpServers": {
+    "internal": { "url": "https://mcp.example.com/mcp", "auth": { "provider": "mycompany" } }
+  }
+}
+```
+
+Pi 把该 Provider 的当前凭证作为 bearer `Authorization` header 发送，并在每次 MCP 调用时重新查找，因此刷新后的凭证不用重连就能生效。服务器返回 401 时，Pi 会报告需要 `/login <provider>`。凭证会发往 `url`：因此 `auth` 只允许写在用户级 `mcp.json` 里，项目配置就不能把已存凭证指到它自己选的 URL，而且 `url` 必须使用 HTTPS，`localhost`、`127.0.0.1` 或 `[::1]` 除外。
 
 <a id="control-tool-exposure"></a>
 <a id="exposure"></a>
