@@ -2,6 +2,68 @@
 
 > Pi Coding Agent 及其子包的版本发布记录。
 
+## v1.9.0（2026-12-09）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **[Google AI Ultra 套餐登录](/docs/latest/subscriptions#google-ai-ultra-plan)** – `/login google-ai-ultra` 按套餐的每月额度提供 Gemini 4 Hydrogen、Neon、Carbon 和 Gemini 3.5 Flash-Lite。
+- **[Codemode `api()` 查找和更短的描述](/docs/latest/codemode#find-tools)** – 脚本用 `api()` 查找 namespace 和工具，脚本能调用的工具（包括 MCP 服务器）列在 `codemode` 系统 prompt 分区中。
+- **[带排序和标签的模型](/docs/latest/llama-cpp#manage-models)** – `/model` 显示 `preset`、`hf cache` 和 `draft for <preset>` 这类标签，并把 llama.cpp 已加载的模型和预设列在缓存副本和 draft 模型之前。另见[自定义 Provider](/docs/latest/custom-provider#supply-and-refresh-models)。
+
+新增
+
+- 添加了 Google AI Ultra 套餐登录：`/login google-ai-ultra` 按套餐的每月额度提供 Gemini 4 Hydrogen、Neon、Carbon 和 Gemini 3.5 Flash-Lite。见[订阅](/docs/latest/subscriptions#google-ai-ultra-plan)（[#12614](https://github.com/earendil-works/pi/pull/12614)）。
+- `pi.getAllTools()` 会报告每个工具的 `outputSchema`。
+- Codemode 脚本可以调用 `api(...)`：返回 namespace 的签名（内容过长时给它的工具索引），任意写法的工具名（`github`、`mcp__github__get_me`、`github.get_me`），或一次搜索（`{ query, namespace? }`），结果以紧凑的 TypeScript 返回。
+- `/model` 和 `/scoped-models` 会显示模型的 `label` 并在搜索中匹配它，还按模型的 `rank` 把搜索结果排在相似匹配之间；`--list-models` 在一个 Provider 内按 rank 排序，模糊 `--model` 模式优先选 rank 最低的。扩展 Provider 可以设置这两个字段。见[自定义 Provider](/docs/latest/custom-provider#supply-and-refresh-models)（[#12926](https://github.com/earendil-works/pi/pull/12926)）。
+
+变更
+
+- `codemode` 描述缩短到约三分之一，在每个会话中都相同，并让模型在首次使用前用 `api()` 查找 API。脚本能调用的工具移到 `codemode` 系统 prompt 分区，该分区点名这些工具，并一行一个列出它们的 namespace，包括 deferred 工具的 namespace；已连接的 MCP 服务器连同摘要列在那里，而不是列在 `mcp_servers` 中。`codemode.inlineBudget` 默认改为 0（原为 3000）；`"mode": "only"` 对模型隐藏的工具仍会带声明和 guidelines 列出。见[查找工具](/docs/latest/codemode#find-tools)。
+- `codemode.mode` 为 `on` 时，只有解析为值的已声明工具会在描述末尾说明脚本调用解析成什么；解析为文本的工具（`edit`、`write`、`grep` 等）不再写 "resolves to a string"（每个工具约省 13 个 Token）。
+- 在其他大小写或标点下写工具名的 Codemode 脚本（`tools.Bash`、`tools.MCP__Docs__search`）会调用它点名的那个工具，并像精确名字一样等待它的 MCP 服务器，而不是以 "Did you mean" 失败。
+- `/model` 和 `/llama` 把 llama.cpp 模型标为 `preset`、`models-dir` 或 `hf cache`，并先列出已加载模型，然后是预设和 `--models-dir` 模型、其他下载、预设加载的下载（`same repo as <preset>`）以及它的 draft 模型（`draft for <preset>`）。此前 `/model` 按 router 的顺序列出，`/llama` 先排已加载模型再按 ID 排；模糊 `--model qwen3.8` 可能选中预设的 draft 模型。见[管理模型](/docs/latest/llama-cpp#manage-models)（[#12926](https://github.com/earendil-works/pi/pull/12926)）。
+
+修复
+
+- 修复了 codemode 的 `searchTools(query, { namespace })` 按 namespace 自己的 description 和 instructions 排序的问题：这些内容被其中每个工具共用，因此 namespace 里的一个词会匹配它的所有工具。
+- 修复了当带 `direct` exposure 的 MCP 工具有 Provider 拒绝的参数名（`$vectorSearch`）时每个请求都失败的问题；这种工具改为从 codemode 到达，`/mcp` 的问题说明也会指出这点。
+- 修复了仅通过 `LLAMA_BASE_URL`（和 `LLAMA_API_KEY`）配置服务器时 llama.cpp 模型列表一直为空的问题：启动时和 `/login` 之后的目录刷新只读取已保存的 `/login` 凭证，所以模型只在 `/llama` 之后出现，重启后又消失（[#12096](https://github.com/earendil-works/pi/issues/12096)）。
+- 修复了导出的 `ProviderModelConfig` 类型缺少 `samplingParamsByThinkingLevel` 和分类器模型的 `compat` 的问题，而 `pi.registerProvider()` 本来就会应用它们；扩展和 Provider 运行时现在共用一份定义。
+- 修复了无效的 `keybindings.json`（例如多了个尾逗号）被静默忽略的问题；交互模式现在会在启动时和 `/reload` 之后警告，并回退到默认快捷键（[#12735](https://github.com/earendil-works/pi/issues/12735)）。
+- 修复了 `pi update` 为带 `autoload: false`、只过滤全局包的项目包条目单独安装一份项目副本，以及更新检查会为这份未使用的副本报告更新的问题（[#12714](https://github.com/earendil-works/pi/issues/12714)）。
+- 修复了 stdio MCP 服务器的包装器或辅助进程在服务器自行退出后仍然存活的问题。
+- 修复了 MCP OAuth 回调服务器在请求目标不是 URL 时抛错的问题；现在它返回 400。
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+新增
+
+- 添加了可选的 `rank` 和 `label` 模型字段：Provider 用它们把次要条目排在相似条目之后，并标注模型的来源；faux provider 接受这两个字段（[#12926](https://github.com/earendil-works/pi/pull/12926)）。
+- 在新的 `google-interactions` API 上添加了 Google AI Ultra 套餐 Provider（从 `@earendil-works/pi-ai/providers/google-ai-ultra` 导入 `googleAiUltraProvider({ clientId, clientSecret })`）。它不在 `builtinProviders()` 里：Google 逐个批准每个应用的 OAuth client，所以应用必须注册自己的；见 [OAuth Providers](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md#oauth-providers)（[#12614](https://github.com/earendil-works/pi/pull/12614)）。
+- 为 OAuth 认证添加了 `signedInLabel`：登录成功后显示的文本，默认 `Logged in to <provider>`（[#12614](https://github.com/earendil-works/pi/pull/12614)）。
+
+修复
+
+- 修复了 Bedrock 适配器忽略自定义 `fetch` 流选项的问题；现在它会以错误结束流，因为 AWS SDK 通过自己的请求处理器发送请求（[#12746](https://github.com/earendil-works/pi/issues/12746)）。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+新增
+
+- 为 `fuzzyFilter` 添加了可选的 `getPenalty`，它会加到每个匹配得分上，用来在相似匹配之间降低条目排位而不隐藏它们（[#12926](https://github.com/earendil-works/pi/pull/12926)）。
+
+</details>
+
 ## v1.8.0（2026-12-03）
 
 <details>

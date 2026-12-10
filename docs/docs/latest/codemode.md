@@ -34,7 +34,8 @@
 | `return value`                               | 顶层 `return` 像 `text()` 一样添加该值。                                                                                                                                                                                                                            |
 | `exit()`                                     | 成功结束脚本。                                                                                                                                                                                                                                                      |
 | `store(key, value)` / `load(key)`            | 在 `codemode` 调用之间保存小的 JSON 值。见[存储值](#store-values)。                                                                                                                                                                                                 |
-| `ALL_TOOLS`                                  | 每个可调用工具，形式为 `{ name, description }`，包括描述中未列出的工具。                                                                                                                                                                                            |
+| `api(...args)`                               | 查找工具 API。见[查找工具](#find-tools)。                                                                                                                                                                                                                           |
+| `ALL_TOOLS`                                  | 每个可调用工具，形式为 `{ name, description }`，包括 prompt 中未列出的工具。                                                                                                                                                                                        |
 | `searchTools(query, { limit?, namespace? })` | 按相关度给可调用工具排序（BM25，默认 limit 8）。解析为 `{ name, description }[]`。                                                                                                                                                                                  |
 | `describeTool(name)`                         | 解析为工具的描述和 TypeScript 声明，或 `undefined`。                                                                                                                                                                                                                |
 | `describeNamespace(name)`                    | 解析为某个 namespace（例如一个 MCP 服务器）的 `{ name, description?, instructions?, tools }`，或 `undefined`。                                                                                                                                                      |
@@ -44,7 +45,7 @@
 
 ## 调用工具
 
-会话能调用的每个工具都是 `tools` 的一个方法，按标识符命名：不是合法 JavaScript 标识符的字符会变成 `_`，因此 MCP 工具 `mcp__dev-radius__search` 是 `tools.mcp__dev_radius__search`。每个方法接受一个包含该工具参数的对象。
+会话能调用的每个工具都是 `tools` 的一个方法，按标识符命名：不是合法 JavaScript 标识符的字符会变成 `_`，因此 MCP 工具 `mcp__dev-radius__search` 是 `tools.mcp__dev_radius__search`。只在大小写和标点上与恰好一个工具不同的名字会调用该工具（`tools.Bash` 就是 `tools.bash`），因为在其他 harness 上训练过的模型会这样写名字。每个方法接受一个包含该工具参数的对象。
 
 调用解析成什么取决于工具：
 
@@ -55,9 +56,23 @@
 
 调用失败、被拦截或参数无效时，会以携带工具错误文本的 `Error` reject。用 `Promise.allSettled()` 可以保留成功调用的结果。
 
-`codemode` 描述用 TypeScript 声明列出工具，按 namespace 分组（例如一个 MCP 服务器）。`deferred` exposure 的工具（包括默认 `codemode` exposure 的 MCP 工具）不列出，因此 MCP 服务器连接时描述保持不变。列出的声明共享 3000 估计 Token 的预算（[设置](settings.md#tools)中的 `codemode.inlineBudget`）。脚本用 `searchTools()`、`describeTool()`、`describeNamespace()` 查找其余工具，或过滤 `ALL_TOOLS`。
+<a id="find-tools"></a>
 
-`codemode` 激活时，[设置](settings.md#tools)中的 `codemode.mode` 决定其他工具如何呈现。`on`（默认）时，已声明的工具继续声明，描述中说明如何从脚本调用它们。`only` 时，它们对模型隐藏，改列在 `codemode` 描述中，因此模型通过脚本调用它们。`codemode` 描述中的工具声明、`describeTool()` 和 `ALL_TOOLS` 会带上工具的 prompt guidelines，因为系统 prompt 规则只覆盖已声明的工具。
+## 查找工具
+
+`codemode` 工具的描述保持不变。工具激活时，系统 prompt 的 `codemode` 一节会说明脚本可以调用哪些工具，并一行一个列出它们的 namespace（例如一个 MCP 服务器）。`deferred` exposure 的工具（包括默认 `codemode` exposure 的 MCP 工具）不会被点名，但会列出它们的 namespace；尚未连接的 MCP 服务器列在 `mcp_servers` 一节。Pi 在每个 prompt 开始时更新该节，内容有变化时追加到会话中。声明只在[设置](settings.md#tools)里的 `codemode.inlineBudget`（估计 Token，默认 0）范围内列出，`only` 模式对模型隐藏的工具除外。
+
+脚本用 `await api(...)` 查找 API，答案以紧凑的 TypeScript 返回。每个参数是下面之一：
+
+- 一个 namespace，任意写法（`mcp__github`、`github`、`GitHub`）：它的工具签名；如果会超过约 6,000 个字符，则只给工具名；
+- 一个工具名（`mcp__github__get_me`、`github.get_me`，或 `get_me`，用于至多五个同名工具）：它的完整描述和签名；
+- `{ query, namespace?, limit? }`：最匹配的结果（默认 6 个），前两个是签名，其余各一行；某个 namespace 小到可以整份展示时，给该 namespace；
+- `{ namespace }`：该 namespace；
+- 其他任何字符串：对它的搜索。
+
+签名只显示描述的第一句，还有更多内容时以 `…` 标记（搜索命中整段显示最多 600 个字符），参数说明最多 120 个字符；列表中的输出只显示两层。一次问全：`return await api("github", { query: "latest release" })`。`searchTools()`、`describeTool()`、`describeNamespace()` 和 `ALL_TOOLS` 的返回和以前一样。
+
+`codemode` 激活时，[设置](settings.md#tools)中的 `codemode.mode` 决定其他工具如何呈现。`on`（默认）时，已声明的工具继续声明，解析为值的工具会在描述中说明脚本如何调用它们、调用解析成什么；解析为文本的工具不写，因为文本是默认情况。`only` 时，它们对模型隐藏，改列在 `codemode` 一节中，因此模型通过脚本调用它们。`codemode` 一节中的工具声明、`api()`、`describeTool()` 和 `ALL_TOOLS` 会带上工具的 prompt guidelines，因为系统 prompt 规则只覆盖已声明的工具。
 
 <a id="store-values"></a>
 

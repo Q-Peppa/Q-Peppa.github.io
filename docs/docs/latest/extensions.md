@@ -1976,7 +1976,7 @@ pi.setActiveTools([...new Set([...active, 'my_custom_tool'])]); // 保留当前�
 pi.setActiveTools(['read', 'bash']); // 只保留 read 和 bash
 ```
 
-`pi.getAllTools()` 返回 `name`、`description`、`parameters`、`promptGuidelines`、`exposure`、`sourceInfo`，以及设置了的 `namespace`、`annotations` 和 `reachesTools`。
+`pi.getAllTools()` 返回 `name`、`description`、`parameters`、`promptGuidelines`、`exposure`、`sourceInfo`，以及设置了的 `outputSchema`、`namespace`、`annotations` 和 `reachesTools`。
 
 典型的 `sourceInfo` 值：
 
@@ -2817,11 +2817,11 @@ export default function (pi: ExtensionAPI) {
 
 - `direct`（默认）：激活时向模型声明，激活时也可调用。
 - `model-only`：激活时向模型声明，永远不可调用。用于编排其他工具或询问用户的工具。
-- `codemode`：只要已注册就可调用，并由 `codemode` 工具列出。除非显式激活，否则不向模型声明。
-- `deferred`：类似 `codemode`，但 codemode 工具不列出它；`tool_search` 可以找到并激活它。
+- `codemode`：只要已注册就可调用，并列在 `codemode` 的 prompt 一节中。除非显式激活，否则不向模型声明。
+- `deferred`：类似 `codemode`，但 `codemode` 一节只列出它的 namespace；`tool_search` 可以找到并激活它。
 - `hidden`：已注册但不可达。工具不能注销，因此用 `exposure: "hidden"` 重新注册来撤回它。
 
-`namespace: { name, aliases, description, instructions }` 把相关工具分组，MCP 服务器就是这样做的。Codemode 工具把一个 namespace 列在一个标题下，并带上它的 `description`。`instructions` 放更长的用法说明；它不会被列出，codemode 脚本用 `describeNamespace(name)` 读取。`aliases` 是脚本查找该 namespace 时可用的其他名字，例如 `mcp__docs` 的服务器名 `docs`；一个名字和作为脚本标识符的同一名字（`my-docs`、`my_docs`）同样匹配。
+`namespace: { name, aliases, description, instructions }` 把相关工具分组，MCP 服务器就是这样做的。Codemode 把 namespace 与它的 `description` 一并列在一行里。`instructions` 放更长的用法说明；它不会被列出，codemode 脚本用 `api(name)`（内容简短时）和 `describeNamespace(name)` 查看它。`aliases` 是脚本查找该 namespace 时可用的其他名字，例如 `mcp__docs` 的服务器名 `docs`；一个名字和作为脚本标识符的同一名字（`my-docs`、`my_docs`）同样匹配。
 
 注册 `direct` 或 `model-only` 工具会激活它，除非设置了 `defaultActive: false`；其他 exposure 在注册时不激活。活动集合（`pi.getActiveTools()`、`pi.setActiveTools()`）是向模型声明的工具集合，但 `prepareLoadout` 隐藏声明的活动工具除外。`pi.getAllTools()` 会报告每个工具的 `exposure`、`namespace`、`annotations` 和 `reachesTools`。
 

@@ -106,7 +106,7 @@ shell 命令不需要会话：`pi mcp add`、`pi mcp remove`、`pi mcp list`、`
 
 Pi 在启动后报告一次配置错误、连接失败和需要登录的情况。服务器的 logging 通知会追加到 `~/.pi/agent/mcp.log`，格式为 `<time> [<server>] <level> <logger>: <message>`。文件超过 5 MB 后移到 `mcp.log.1`。
 
-Pi 在会话启动时在后台连接每个已启用的服务器。服务器的工具在连上后出现；`codemode` 描述不列出它们，因此服务器连接时描述不会变。第一次 Prompt 只为带 `direct` 工具的服务器等待最多 10 秒，因为这些工具必须声明在请求中。其他服务器在需要时才等待：codemode 脚本会等待它点名的服务器（`mcp__<server>`），并在调用 `searchTools()` 或读取 `ALL_TOOLS` 时等待全部；`tool_search` 和资源工具也会等待全部。HTTP 网络错误和瞬时状态（408、429、5xx）会重试两次。掉线显示为 disconnected，并在下次调用时重连。服务器宣布工具列表变更时，新工具会被加入，撤回的工具变为不可达。
+Pi 在会话启动时在后台连接每个已启用的服务器。服务器的工具在连上后出现；`codemode` 工具的描述在服务器连接时不会变。第一次 Prompt 只为带 `direct` 工具的服务器等待最多 10 秒，因为这些工具必须声明在请求中。其他服务器在需要时才等待：codemode 脚本会等待它点名的服务器（`mcp__<server>`），并在调用 `api()` 或 `searchTools()`，或读取 `ALL_TOOLS` 时等待全部；`tool_search` 和资源工具也会等待全部。HTTP 网络错误和瞬时状态（408、429、5xx）会重试两次。掉线显示为 disconnected，并在下次调用时重连。服务器宣布工具列表变更时，新工具会被加入，撤回的工具变为不可达。
 
 停止 stdio 服务器时会关闭它的 stdin，向进程组发送 SIGTERM，然后发送 SIGKILL。这样也会停掉通过 `npx` 或 `uvx` 等包装器启动的服务器。
 
@@ -235,18 +235,18 @@ Pi 把该 Provider 的当前凭证作为 bearer `Authorization` header 发送，
 
 每个服务器工具注册为 `mcp__<server>__<tool>`。服务器的 `exposure` 决定模型如何到达它：
 
-| Exposure           | 行为                                                                                                                                                   | 典型用途                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `codemode`（默认） | 可从 [`codemode`](cli.md#tools) 脚本调用，既不向模型声明，也不列在 codemode 描述中。脚本用 `searchTools()`、`describeTool()` 或 `ALL_TOOLS` 查找工具。 | 一般 MCP 服务器，尤其是脚本需要组合或过滤调用时。 |
-| `deferred`         | 在 [`tool_search`](cli.md#tools) 为下一次模型调用加载匹配项之前不声明。                                                                                | 发现后应直接调用工具的大型服务器。                |
-| `direct`           | 像内置工具一样向模型声明，也可以从 codemode 调用。                                                                                                     | 小型、常用的工具集。                              |
-| `hidden`           | 已注册但不可达。                                                                                                                                       | 应保持不可用的服务器或工具。                      |
+| Exposure           | 行为                                                                                | 典型用途                                          |
+| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `codemode`（默认） | 可从 [`codemode`](cli.md#tools) 脚本调用，但不向模型声明。脚本用 `api()` 查找工具。 | 一般 MCP 服务器，尤其是脚本需要组合或过滤调用时。 |
+| `deferred`         | 在 [`tool_search`](cli.md#tools) 为下一次模型调用加载匹配项之前不声明。             | 发现后应直接调用工具的大型服务器。                |
+| `direct`           | 像内置工具一样向模型声明，也可以从 codemode 调用。                                  | 小型、常用的工具集。                              |
+| `hidden`           | 已注册但不可达。                                                                    | 应保持不可用的服务器或工具。                      |
 
 `codemode-deferred` 被接受为 `codemode` 的别名。
 
-带 `codemode` 或 `deferred` 工具的服务器会列在系统 Prompt 的 `mcp_servers` 分区，写出工具如何到达，以及配置的 `description` 中的一行；连上后则用服务器 instructions。Pi 在 Prompt 开始时、等待带 `direct` 工具的服务器之后更新该分区。分区有变化时（例如服务器连上、摘要可用），Pi 把新分区追加到对话，而不是改工具声明，这样更早的消息可以继续走缓存。`describeNamespace()` 和 `searchTools()` 的 `namespace` 选项接受 `mcp__dev-radius`、`mcp__dev_radius`、`dev-radius` 或 `dev_radius`。
+带 `codemode` 或 `deferred` 工具的服务器会列在系统 Prompt 的 `mcp_servers` 分区，写出工具如何到达，以及配置的 `description` 中的一行；连上后则用服务器 instructions。Pi 在 Prompt 开始时、等待带 `direct` 工具的服务器之后更新该分区。分区有变化时（例如服务器连上、摘要可用），Pi 把新分区追加到对话，而不是改工具声明，这样更早的消息可以继续走缓存。`codemode` 激活时，已连接的服务器改为列在 `codemode` 分区里，作为带同样摘要的 namespace（见[查找工具](codemode.md#find-tools)）。`api()`、`describeNamespace()` 和 `searchTools()` 的 `namespace` 选项接受 `mcp__dev-radius`、`mcp__dev_radius`、`dev-radius` 或 `dev_radius`。
 
-带 `codemode` exposure 的服务器连上时，Pi 会激活 `codemode`。带 `deferred` exposure 的服务器会激活 `tool_search`。要让模型不经搜索就看到某个工具，用 `toolExposure` 给它 `direct` exposure。
+带 `codemode` exposure 的服务器连上时，Pi 会激活 `codemode`。带 `deferred` exposure 的服务器会激活 `tool_search`。要让模型不经搜索就看到某个工具，用 `toolExposure` 给它 `direct` exposure。参数名会被某些 Provider 拒绝（不在字母、数字、`_`、`.` 和 `-` 之内，例如 `$vectorSearch`）的 `direct` 工具改为从 codemode 到达，因为声明它会让每个请求都失败；Pi 会把它和其他需要注意的问题一起说明。
 
 `toolExposure` 覆盖单个工具的服务器 exposure。键是精确的服务器工具名，或 `*` 匹配任意字符的模式。精确名称优先于模式；多个模式中，第一个匹配的胜出。`hidden` exposure 的服务器可以只暴露选定的工具：
 
@@ -276,7 +276,7 @@ Pi 把该 Provider 的当前凭证作为 bearer `Authorization` header 发送，
 
 超过 20 KB 的文本结果到达模型时会切掉中间，夹着 `…N chars truncated…` 标记。完整文本保存到结果中写出的临时文件。codemode 脚本收到完整结果，可以在返回给模型之前再压缩。
 
-codemode 脚本收到完整的 MCP `CallToolResult`，包括 `content`、`structuredContent` 和 `isError`。带 `isError` 的结果在脚本中会 resolve，对直接调用则作为错误报告。`image(result.content[0])` 转发图片块。服务器 instructions 不属于任何工具描述；脚本用 `describeNamespace("mcp__<server>")` 读取它们，同时也会返回该服务器的工具名。
+codemode 脚本收到完整的 MCP `CallToolResult`，包括 `content`、`structuredContent` 和 `isError`。带 `isError` 的结果在脚本中会 resolve，对直接调用则作为错误报告。`image(result.content[0])` 转发图片块。服务器 instructions 不属于任何工具描述；`api("<server>")` 在它们简短时会连同该服务器的工具一起显示，而 `describeNamespace("mcp__<server>")` 会完整返回它们和该服务器的工具名。
 
 <a id="use-resources"></a>
 

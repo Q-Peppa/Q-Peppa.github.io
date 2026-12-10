@@ -87,6 +87,8 @@ pi
 
 如果服务器使用 API Key，请用匹配的 `--api-key` 值启动 `llama serve`。只在本机访问时保留 `--host 127.0.0.1`。
 
+<a id="manage-models"></a>
+
 ## 管理模型
 
 运行：
@@ -104,7 +106,11 @@ Hugging Face 搜索会依次使用 `HF_TOKEN`（如果已设置）、`$HF_TOKEN_
 
 如果还有其他模型已加载，Pi 会询问是先卸载它们还是保持加载。Pi 不会静默卸载模型，也从不删除模型文件。Router 可能与其他客户端共用，所以 `/llama` 总是显示 router 的当前状态。
 
-已加载和休眠的模型都会出现在 `/model` 中。休眠模型在被选中时自动唤醒。启用 router 自动加载时，未加载的预设模型也会出现，并按需加载。
+已加载和休眠的模型都会出现在 `/model` 中。休眠模型在被选中时自动唤醒。启用 router 自动加载时，未加载的模型也会出现，并按需加载。
+
+`/model` 和 `/llama` 会给每个模型标注它的来源：`preset`、`models-dir`，或 Hugging Face 缓存中的下载标为 `hf cache`。用 `hf-repo` 或 `hf-repo-draft` 加载文件的预设会让 router 把这些下载再列一次。Pi 把它们标为 `same repo as <预设>` 和 `draft for <预设>`，并列在最后，因为选中它们会跳过预设的设置，而 draft 模型只会加速它的主模型。两个列表都先显示已加载模型，然后是预设和 `--models-dir` 模型、其他下载、预设的第二次条目以及 draft，每组内按 ID 排序。搜索在相似匹配之间保持这个顺序。
+
+要隐藏这些第二次条目，在预设文件中设置 `dedup-cache-models = true`，放在对所有预设生效的 `[*]` 一节里。router 随后会略过每个由预设加载其文件的缓存条目。
 
 如果 router 断开连接，`/llama` 会显示 **Retry** 和 **Close**。Retry 会重新连接并刷新模型状态，而不重放被中断的操作。
 

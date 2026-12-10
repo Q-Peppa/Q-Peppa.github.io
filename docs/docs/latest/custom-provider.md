@@ -150,12 +150,17 @@ OAuth 回调与 UI 无关。它们可以打开授权 URL、显示设备码、报
 
 绝不要把访问 Token、刷新 Token、Authorization header 或完整的 Provider 响应写入普通日志。
 
+<a id="supply-and-refresh-models"></a>
+
 ## 提供并刷新模型
 
 每个模型都需要 ID、显示名、输入能力和成本元数据。Chat 和分类器模型还需要上下文窗口；chat 模型需要输出上限和推理支持；图片模型声明其输出模态。除非某个模型需要单独覆盖，否则在 Provider 级别选择 API 实现。
 
 当 Pi 应当让空闲 Prompt 缓存保持温暖时，把 `promptCache.short` 或 `promptCache.long` 设为该 Provider 尽力而为的缓存时长（秒）。不设置它们会为对应保留层级禁用缓存预热。
 
+当目录多次列出同一个模型，或列出用户很少想要的条目时，设置 `rank` 和 `label`。`/model` 和 `/scoped-models` 会在模型 ID 旁显示 `label`，模型搜索也会匹配它。`rank` 数值更大（默认 0）会把模型排到相似的搜索结果之后，但明显更好的匹配仍然胜出。`--list-models` 在每个 Provider 内按 rank 排序，模糊 `--model` 模式匹配到多个模型时优先选 rank 最低的。例如 Pi 的 llama.cpp Provider 给条目打上 `preset` 和 `hf cache` 标签，并把预设模型文件的缓存副本排在预设之后。
+
+`rank` 是跨所有 Provider 的同一套刻度，不是你自己 Provider 内的顺序：搜索和 `--model` 会在不同 Provider 的模型之间比较它。rank 为 1 的模型会排到所有未设置 `rank` 的 Provider 的相似匹配之后，不带 Provider 前缀的模糊 `--model` 模式只有在没有更低 rank 的模型匹配时才会选它。只给对所有人都属于次选的条目设置 rank，例如重复项和辅助模型。
 兼容性标志描述原本受支持的 API 中已验证的差异。不要仅因为某个端点宣称兼容就开启它们。
 
 请针对实际服务器确认请求字段和响应行为。

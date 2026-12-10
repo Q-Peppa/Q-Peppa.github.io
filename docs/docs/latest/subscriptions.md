@@ -39,6 +39,7 @@ Pi 会打开一个浏览器页面，或显示一个要在 Provider 网站上输�
 | ------------------------------------------------- | ------------------------------------------------------------------------ | -------------- |
 | [ChatGPT 套餐](#chatgpt-plan)                     | `openai`、`openai-codex`                                                 | 登录           |
 | [GitHub Copilot](#github-copilot)                 | `github-copilot`                                                         | 登录           |
+| [Google AI Ultra 套餐](#google-ai-ultra-plan)     | `google-ai-ultra`                                                        | 登录           |
 | [Kimi Code](#kimi-code)                           | `kimi-coding`                                                            | 登录或 API Key |
 | [Meta Muse](#meta-muse)                           | `meta`                                                                   | 登录           |
 | [SuperGrok 或 X Premium](#supergrok-or-x-premium) | `xai`                                                                    | 登录           |
@@ -65,6 +66,27 @@ ChatGPT Business 工作区有自己的用量限额；达到限额时，请工作
 ### GitHub Copilot
 
 运行 `/login github-copilot`。Pi 会询问 GitHub Enterprise 域名（github.com 则留空），然后显示一个要在 GitHub 上输入的代码。模型列表跟随你的 Copilot 套餐所包含的内容。
+
+<a id="google-ai-ultra-plan"></a>
+
+### Google AI Ultra 套餐
+
+在你的 Google AI Ultra 套餐上使用 Gemini 模型。
+
+1. 运行 `/login google-ai-ultra`，或运行 `/login`，选择 **Sign in with an account**，再选 **Google AI Ultra plan**。
+2. 在浏览器里用拥有 AI Ultra 套餐的 Google 账号继续，并允许访问。
+3. Pi 显示 "Google AI Ultra plan connected"。用 `/model` 选择模型。
+
+模型：Gemini 4 Hydrogen、Gemini 4 Neon、Gemini 4 Carbon 和 Gemini 3.5 Flash-Lite。
+
+需要注意：
+
+- 套餐为 Pi 中的 Gemini 模型提供每月额度，四个模型共用。额度用完后 Pi 会停止并显示 Google 的消息，Google 提供了重置时间时会一并显示。在此之前可以改用 Gemini API Key。
+- Google 会在 7 天后结束登录。届时 Pi 会要求你再运行一次 `/login`。
+- 套餐上的请求遵循 Google 的 [Unpaid Services 条款](https://ai.google.dev/gemini-api/terms#unpaid-services)：Google 可能记录并审查 Prompt 和响应。
+- 如果想改用 Gemini API Key，在 `/login` 的 API keys 下选择 **Google**，或设置 `GEMINI_API_KEY`。这些请求按该 Key 计费。
+
+见 Google 的指南：https://ai.dev/connect
 
 <a id="kimi-code"></a>
 
