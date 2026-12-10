@@ -536,6 +536,34 @@ pnpm run build
 
 确认无死链接错误、构建产物正常。
 
+### ⚠️ rsbuild 缓存会让页面静默变成 404
+
+`builderConfig.performance.buildCache` 开启时，`node_modules/.cache/rspack` 可能复用旧的页面模块，导致某个 `.md` 明明有内容，`doc_build/docs/latest/<page>.html` 却整页是 `404 - Pi 中文文档`（文件大小异常小，如 20KB 而正常页 100KB+）。此时 `pnpm run build` **退出码仍为 0**，日志里也没有 error。
+
+改动涉及某个文档页（尤其新增 `<a id>` 锚点）后，必须校验产物，发现 404 就清缓存重建：
+
+```bash
+cd doc_build/docs/latest
+for f in *.html; do
+  if awk 'index($0,"404 - Pi"){found=1} END{exit !found}' "$f"; then echo "404: $f"; fi
+done
+```
+
+若列出任何文件：
+
+```bash
+cd "$(git rev-parse --show-toplevel)"
+rm -rf node_modules/.cache doc_build
+pnpm run build
+```
+
+新增锚点后还应确认 id 真的进了 HTML（`pnpm build` 不校验锚点，`checkAnchors: false`）：
+
+```bash
+cd doc_build/docs/latest
+awk 'index($0,"id=\"find-tools\""){f=1} END{exit !f}' codemode.html && echo OK
+```
+
 ---
 
 ## 提交并推送
