@@ -114,6 +114,17 @@ Hugging Face 搜索会依次使用 `HF_TOKEN`（如果已设置）、`$HF_TOKEN_
 
 如果 router 断开连接，`/llama` 会显示 **Retry** 和 **Close**。Retry 会重新连接并刷新模型状态，而不重放被中断的操作。
 
+<a id="thinking-levels"></a>
+
+## thinking 等级
+
+Pi 通过 router 的 `/props` 从每个模型的 chat template 读取它的 thinking 支持：
+
+- 如果模板渲染出互不相同的 reasoning effort 等级，`/thinking` 只提供这些等级。Pi 把选择作为 `chat_template_kwargs` 中的 `reasoning_effort` 发送，并带上 `enable_thinking: true`，所以即使服务器或预设设置了 `reasoning = off`，选一个等级也会打开 thinking。例如 Qwen3.8 提供 `low`、`medium` 和 `xhigh`。off 发送 `enable_thinking: false`，当模板把 `none` 渲染成独立等级时还会带上 `reasoning_effort: "none"`。llama.cpp 从 [ggml-org/llama.cpp#31271](https://github.com/ggml-org/llama.cpp/pull/31271) 起在 `chat_template_caps.reasoning_effort_levels` 中报告这些等级。
+- 如果模板只读取 `enable_thinking`，或服务器太旧无法报告等级，`/thinking` 提供 off 和 medium，分别关闭和打开 thinking。
+
+已加载和休眠的模型都会报告其模板；查询不会唤醒休眠的模型。未加载的模型保留 Pi 上次发现它能运行时的 thinking 等级。从 Pi 首次连接起从未运行过的模型在加载并刷新目录之前没有 thinking 等级。
+
 <a id="classification"></a>
 
 ## 分类

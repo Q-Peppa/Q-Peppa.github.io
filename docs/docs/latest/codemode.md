@@ -60,7 +60,7 @@
 
 ## 查找工具
 
-`codemode` 工具的描述保持不变。工具激活时，系统 prompt 的 `codemode` 一节会说明脚本可以调用哪些工具，并一行一个列出它们的 namespace（例如一个 MCP 服务器）。`deferred` exposure 的工具（包括默认 `codemode` exposure 的 MCP 工具）不会被点名，但会列出它们的 namespace；尚未连接的 MCP 服务器列在 `mcp_servers` 一节。Pi 在每个 prompt 开始时更新该节，内容有变化时追加到会话中。声明只在[设置](settings.md#tools)里的 `codemode.inlineBudget`（估计 Token，默认 0）范围内列出，`only` 模式对模型隐藏的工具除外。
+`codemode` 工具的描述保持不变。工具激活时，系统 prompt 的 `codemode` 一节会说明脚本可以调用哪些工具，并一行一个列出它们的 namespace（例如一个 MCP 服务器）。`deferred` exposure 的工具（包括默认 `codemode` exposure 的 MCP 工具）不会被点名，但会列出它们的 namespace。工具仍在到来的 namespace（例如仍在连接的 MCP 服务器）在一个工具都没有时以 `connecting` 列出：脚本可以用任意写法（`tools.mcp__blender__render(...)`、`tools.MCP.Blender.Render(...)`）按名调用它的工具，这次调用会等待服务器，最多一分钟。点名这种 namespace 的查找（`api("blender")`、`describeNamespace("blender")`）也这样等待；跨 namespace 的搜索立即返回，并给出它暂时搜不到的 namespace。Pi 在每个 prompt 开始时更新该节，内容有变化时追加到会话中。声明只在[设置](settings.md#tools)里的 `codemode.inlineBudget`（估计 Token，默认 0）范围内列出，`only` 模式对模型隐藏的工具除外。
 
 脚本用 `await api(...)` 查找 API，答案以紧凑的 TypeScript 返回。每个参数是下面之一：
 

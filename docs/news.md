@@ -2,6 +2,101 @@
 
 > Pi Coding Agent 及其子包的版本发布记录。
 
+## v1.10.0（2026-12-11）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **GPT-6.3 Astra** – 在 `openai` 和 `openai-codex` Provider 上可用。见 [Provider](/docs/latest/providers)。
+- **llama.cpp 从 chat template 得到的 thinking 等级** – chat template 报告 effort 等级的模型在 `/thinking` 中只提供这些等级（Qwen3.8：`low`、`medium`、`xhigh`），并且即使服务器设置了 `reasoning = off`，选一个等级也会打开 thinking。见 [thinking 等级](/docs/latest/llama-cpp#thinking-levels)。
+- **长会话记录渲染更快** – regular mode 复用屏幕上方未变的行，5 万行会话记录的一帧约 8 ms（原为 57 ms），西里尔文这类非 ASCII 文本的换行约快 8 倍。
+
+不兼容变更
+
+- `codemode` 工具的 `reachesTools` 不再返回工具：它的脚本会等待仍在 pending namespace 中传过来的工具，因此在 `tool_call` handler 里较晚注册工具的扩展不再能得知脚本点名了哪些工具。改用 `pi.registerPendingNamespace()` 声明这类工具的 namespace。
+
+新增
+
+- 给 `openai` 和 `openai-codex` Provider 添加了 GPT-6.3 Astra（`gpt-6.3-astra`）。它不接受 reasoning effort `none` 和 `minimal`，因此 thinking 等级 `off` 不可用。
+- 添加了 `pi.registerPendingNamespace(namespace, ready)` 和 `pi.getPendingNamespaces()`，用于声明工具仍在陆续到来的 namespace，工具名写作 `<namespace>__<tool>`；`ready` 在这些工具注册完成时 resolve，在它们不会到来时 reject 并给出原因。`codemode` 分区在它一个工具都没有时把它列为 connecting，codemode 脚本可以在工具注册前调用它们，大小写任意：这次调用显示为运行中并等待它们，最多一分钟，之后失败并说明 namespace 是失败、仍在连接，还是没有这个工具。点名 pending namespace 的查找（`api()` 等）也这样等待；跨 namespace 的搜索立即返回，并列出仍在连接的 namespace。
+
+变更
+
+- Codemode 脚本不再在开始前等待它们可能用到的 MCP 服务器。带 `codemode` 或 `deferred` 工具的服务器在未注册任何工具地连接时（首次连接，以及失败后的重连或登录）算作 pending namespace：`codemode` 分区把它列为 connecting，而不是列在 `mcp_servers` 分区，只有点名它的调用和查找会等待它，所以会先启动应用的慢服务器只拖住用到它的脚本。
+- 不再在启动时播放一次性的 Pi 到 Radius 介绍。
+- 让 regular mode 的长会话记录渲染更快：屏幕上方未变的行复用上一帧的结果。5 万行会话记录的一帧约 8 ms（原为 57 ms），渲染器少占约 40 MB（[#6665](https://github.com/earendil-works/pi/issues/6665)，[#12991](https://github.com/earendil-works/pi/pull/12991) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+- 让非 ASCII 文本的换行、截断和 overlay 合成更快：对总是独立成字的字符跳过 `Intl.Segmenter`，希腊文和西里尔文也算作这类字符（[#6665](https://github.com/earendil-works/pi/issues/6665)，[#12990](https://github.com/earendil-works/pi/pull/12990) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+
+修复
+
+- 修复系统 prompt 的 `model` 分区在切换模型后仍对扩展写出上一个模型的问题：`before_agent_start`（`event.systemPrompt`、`systemPromptOptions`、`ctx.getSystemPrompt()`）和 `ctx.getSystemPromptOptions()` 显示的是上次 reload 的模型，扩展据此构建并返回的 `systemPrompt` 会把那个模型提供给新模型。
+- 修复 llama.cpp 的 thinking 等级：chat template 报告 reasoning effort 等级的模型（llama.cpp 的 `chat_template_caps.reasoning_effort_levels`，例如带 `low`、`medium`、`xhigh` 的 Qwen3.8）现在只提供这些等级，并以 `reasoning_effort` 发送，同时在 `chat_template_kwargs` 中带上 `enable_thinking: true`，所以即使服务器或预设设置了 `reasoning = off`，选一个等级也会打开 thinking，而不是只有 off 和 medium 配模板默认 effort；休眠的模型保留其 thinking 等级，未加载的模型保留它运行期间刷新得到的等级（[#10702](https://github.com/earendil-works/pi/issues/10702)，[#12992](https://github.com/earendil-works/pi/pull/12992) 和 [#12994](https://github.com/earendil-works/pi/pull/12994) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+- 修复缓存未命中提示在缓存预热之后把原因归为切换模型的问题，出现在 Provider 返回的模型 ID 与配置的不同时（例如 GitHub Copilot 把 `claude-opus-5.5` 作为 `claude-opus-5-5` 提供）（[#13009](https://github.com/earendil-works/pi/issues/13009)，[#13024](https://github.com/earendil-works/pi/pull/13024) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+- 修复同一个 `AGENTS.md` 被两次加入系统 prompt 的问题，出现在 agent 目录和某个祖先目录通过符号链接，或在 Windows 上以不同大小写（`PI_CODING_AGENT_DIR=C:\Temp\demo` 对应 `C:\Temp\Demo`）到达同一文件时。扩展发现现在也只加载一次通过符号链接的扩展文件，文件编辑在 Windows 上为大小写不同的同一个新文件名共用一条队列（[#13004](https://github.com/earendil-works/pi/issues/13004)，[#12534](https://github.com/earendil-works/pi/issues/12534)，[#8116](https://github.com/earendil-works/pi/issues/8116)，[#13027](https://github.com/earendil-works/pi/pull/13027) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+- 修复带 thinking 开关的 Qwen Token Plan 模型（qwen3.8、DeepSeek V4、Kimi K3.1）把 thinking 等级 `off` 变成 `low` 的问题，以及用 `thinking_budget` 限制只有开关的 qwen3.6/qwen3.7 模型的 thinking（[#12996](https://github.com/earendil-works/pi/issues/12996)，[#13023](https://github.com/earendil-works/pi/pull/13023) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+新增
+
+- 添加了 `claudeCodeToolNames` 选项（`anthropicProvider({ claudeCodeToolNames: false })`、`anthropicMessagesApi(settings)`，或 `AnthropicOptions` 上的每次请求设置），让使用 Anthropic OAuth Token 时用工具自己的名字发送，而不是 Claude Code 的名字（`read` 而不是 `Read`）。默认仍改名，与之前一样（[#13015](https://github.com/earendil-works/pi/pull/13015) 由 [@davidbrai](https://github.com/davidbrai) 贡献）。
+- 给 OpenAI 和 OpenAI Codex Provider 添加了 GPT-6.3 Astra（`gpt-6.3-astra`），带官方定价（输入 $8、缓存输入 $0.40、缓存写入 $10、输出 $40；超过 272k 为长上下文档），支持工具搜索、additional tools 和会话中途变更 effort。它不接受 reasoning effort `none` 和 `minimal`，因此 `off` 不可用。
+
+修复
+
+- 修复带 thinking 开关的 Qwen Token Plan 模型（qwen3.8、DeepSeek V4、Kimi K3.1）把 thinking 等级 `off` 压到 `low` 的问题，以及用 `thinking_budget` 限制只有开关的 qwen3.6/qwen3.7 模型的 thinking（[#12996](https://github.com/earendil-works/pi/issues/12996)，[#13023](https://github.com/earendil-works/pi/pull/13023) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+修复
+
+- 修复非 ASCII 文本的换行、截断和 overlay 合成慢的问题：它们对每一段非 ASCII 文本都运行 `Intl.Segmenter`，而不是只拆分总是独立成字的字符，希腊文和西里尔文现在也算作这类字符。西里尔文段落的换行约快 8 倍，在其上合成 overlay 约快 20 倍（[#6665](https://github.com/earendil-works/pi/issues/6665)，[#12990](https://github.com/earendil-works/pi/pull/12990) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+- 修复 regular mode 在每一帧（工作指示器、打字、流式输出）都处理和比较每一行会话记录的问题：屏幕上方行未变时复用上一帧的结果，并保留行时去掉末尾的 reset。5 万行会话记录的一帧约 8 ms（原为 57 ms），渲染器少占约 40 MB（[#6665](https://github.com/earendil-works/pi/issues/6665)，[#12991](https://github.com/earendil-works/pi/pull/12991) 由 [@petrroll](https://github.com/petrroll) 贡献）。
+
+</details>
+
+## v1.9.1（2026-12-10）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- 发布 Radius 会员。Radius 扩展 Pi，从 Inference 开始。详见[这里](https://earendil.com/posts/radius/)。
+
+变更
+
+- 系统 prompt 现在在 `model` 分区中写明它发送给哪个模型，该分区跟随模型切换。没有它，Qwen4 35B A3B 在其约一半的 agent 轮次中跳过了 reasoning。
+- Radius 现在默认使用 `deepseek-v4.1-flash`；`balanced` 虚拟模型已下线。
+
+修复
+
+- 修复导出的会话头部（`/export`、`/share`、`--export`）统计的 Token 和成本用量与 `/session` 不一致的问题：现在包含工具结果、缓存预热、压缩和分支摘要，而不只是助手回复（[#12762](https://github.com/earendil-works/pi/issues/12762)，[#12763](https://github.com/earendil-works/pi/pull/12763) 由 [@acmerfight](https://github.com/acmerfight) 贡献）。
+- 修复长会话记录缩放和重绘慢的问题：框线（box drawing、block elements）等以及拉丁文、箭头、CJK 这类非 ASCII 文本的宽度测量在每一行都回退到 `Intl.Segmenter`（[#12869](https://github.com/earendil-works/pi/issues/12869)，[#12883](https://github.com/earendil-works/pi/pull/12883) 由 [@muyiyr](https://github.com/muyiyr) 贡献）。
+- 修复 Bun 全局安装下 `pi update` 把改成用 Bun 运行 pi 的启动器（`#!/usr/bin/env bun`）重置回 Node 的问题；更新现在会保留 Bun 的 shebang。
+- 修复 stdio 服务器的启动器已退出但仍有进程持有其输出时，pi 在退出、`/reload` 或禁用 MCP 服务器时挂住的问题；关闭现在约 2.5 秒后放弃（[#12749](https://github.com/earendil-works/pi/issues/12749)）。
+- 修复通过包装器（`cmd /c x.bat`、`npx`）启动的 MCP 服务器及其启动的进程在 Windows 上、pi 未关闭它们就退出时（例如崩溃后或关机期间重复收到 SIGTERM）仍在运行的问题（[#12749](https://github.com/earendil-works/pi/issues/12749)）。
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+修复
+
+- 修复框线（box drawing、block elements）等以及拉丁文、箭头、CJK 这类非 ASCII 文本上 `visibleWidth` 很慢的问题：宽度缓存溢出后每一行都运行 `Intl.Segmenter`，拖慢了长会话记录的缩放（[#12869](https://github.com/earendil-works/pi/issues/12869)，[#12883](https://github.com/earendil-works/pi/pull/12883) 由 [@muyiyr](https://github.com/muyiyr) 贡献）。
+- 修复 `Markdown` 在每一帧都解析流式消息的整段文本的问题：未变的块保留已解析的行内文本，LaTeX 块检测也不在每个段落前重扫剩余文本。一段持续增长的 50 KB 消息，一帧渲染约快 2.5 倍（[#6665](https://github.com/earendil-works/pi/issues/6665)）。
+
+</details>
+
 ## v1.9.0（2026-12-09）
 
 <details>

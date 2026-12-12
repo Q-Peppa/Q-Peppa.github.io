@@ -1986,6 +1986,21 @@ pi.setActiveTools(['read', 'bash']); // 只保留 read 和 bash
 
 `pi.setActiveTools()` 会忽略未知工具和 `hidden` 工具。`codemode` 或 `deferred` exposure 的工具无论是否激活，都可以从 codemode 脚本调用。
 
+### pi.registerPendingNamespace(namespace, ready) / pi.getPendingNamespaces()
+
+声明一个工具仍在到来的 [namespace](#tool-exposure)，例如仍在启动的服务器的工具。工具名必须是 `<namespace.name>__<tool>`。namespace 一直处于 pending，直到 `ready` settle：它在工具注册完成时 resolve，或在工具不会到来时 reject 并给出原因。再次声明同名会替换之前的声明。`pi.getPendingNamespaces()` 以 `{ namespace, ready }` 返回这些 pending 项。
+
+```typescript
+const lab = { name: 'lab', description: 'Lab tools' };
+const ready = startServer().then((tools) => {
+  for (const tool of tools)
+    pi.registerTool({ ...tool, name: `lab__${tool.name}`, exposure: 'codemode', namespace: lab });
+});
+pi.registerPendingNamespace(lab, ready);
+```
+
+pending namespace 一个工具都没有时，`codemode` 一节把它列为 `connecting`。脚本可以在工具注册前调用它们（`tools.lab__run(...)`、`tools.lab.run(...)`、`tools.Lab.Run(...)`）：这次调用显示为运行中，并等待该 namespace 不再是 pending，最多一分钟，然后运行该名字的工具，或该 namespace 中仅大小写和标点不同的那个工具；否则失败，并说明 namespace 是失败了（rejection 的消息）、仍在连接，还是没有这个工具。`api()`、`searchTools()`、`describeTool()` 和 `describeNamespace()` 对它们点名的 pending namespace 也这样等待；跨 namespace 的搜索立即返回，并列出仍在连接的那些。MCP 扩展在带 `codemode` 或 `deferred` 工具的服务器未注册任何工具地连接时，把每个这样的服务器声明为 pending。
+
 ### pi.setModel(model)
 
 设置当前会话的模型。此变更会记录在会话历史中，并在恢复该会话时还原，但不会改变新会话使用的已配置 `defaultProvider` 或 `defaultModel`。如果模型的 Provider 未配置认证，返回 `false`。自定义模型配置请参见 [models.md](models.md)。
@@ -2841,7 +2856,7 @@ pi.on('tool_call', async (event, ctx) => {
 
 编排其他工具的工具可以在自己激活时用 `prepareLoadout(loadout)` 调整模型看到的内容。活动工具变化时它会运行，并收到已声明的工具、可调用的工具，以及每个已注册工具的 exposure、namespace 和 Prompt 准则。它返回已声明工具（包括它自己）的替换 `descriptions`，以及 `hiddenDeclarations`：请求中省略声明、但仍保持激活和可调用的活动工具。默认系统 Prompt 不把隐藏工具放进工具列表和规则；文件读取器被隐藏时，Skill 提示里也不点名任何工具，因此编排工具应自己展示它们的准则。`codemode` 只用这个钩子、`exposure`、`reachesTools` 和 `ctx.executeTool()`，所以另一个工具可以用不同的名字实现同样的行为。
 
-会触及其他工具的工具用 `reachesTools(input)` 声明一次调用可能触及哪些工具：`"all"`，或输入中可能点名它们的词。一个词指向名字包含该词的每个工具或 namespace。`codemode` 对搜索或列出工具的脚本返回 `"all"`，否则返回脚本中的词；`tool_search` 总是返回 `"all"`。较晚注册工具的扩展在 `tool_call` 处理程序里用它，在调用运行前完成所需工具的注册，MCP 扩展对仍在连接的服务器就是这样做的。MCP 扩展也只在同名工具声明了 `reachesTools` 时，才为 MCP 工具激活 `codemode` 或 `tool_search`。
+会触及其他工具的工具用 `reachesTools(input)` 声明一次调用可能触及哪些工具：`"all"`，或输入中可能点名它们的词。一个词指向名字包含该词的每个工具或 namespace。`tool_search` 总是返回 `"all"`。较晚注册工具的扩展在 `tool_call` 处理程序里用它，在调用运行前完成所需工具的注册，MCP 扩展对仍在连接的服务器就是这样做的。自己等待 [pending namespace](#piregisterpendingnamespacenamespace-ready--pigetpendingnamespaces) 的工具返回 `[]`，`codemode` 就是这样：它脚本的调用会等待所需的工具。MCP 扩展也只在同名工具声明了 `reachesTools` 时，才为 MCP 工具激活 `codemode` 或 `tool_search`。
 
 <a id="calling-other-tools"></a>
 
