@@ -2254,8 +2254,6 @@ export default function (pi: ExtensionAPI) {
 
 **重要提示：** `promptGuidelines` 的要点以扁平方式追加到 `<rules>` 部分，没有工具名称前缀或分组。每个准则必须明确指出其引用的工具——避免写"使用此工具当..."，因为 LLM 无法判断"此"指代哪个工具。请写"当...时使用 my_tool"。
 
-注意：某些模型会在工具路径参数中包含 @ 前缀。内置工具在解析路径前会去除前导的 @。如果您的自定义工具接受路径，也应规范化前导的 @。
-
 如果您的自定义工具修改文件，请使用 `withFileMutationQueue()` 使其与内置的 `edit` 和 `write` 参与相同的按文件队列。这很重要，因为工具调用默认并行运行。没有队列，两个工具可能读取相同的旧文件内容，计算不同的更新，然后后写入的那个会覆盖另一个。
 
 失败示例：您的自定义工具编辑 `foo.ts`，同时内置 `edit` 在同一助手回合中也更改了 `foo.ts`。如果您的工具不参与队列，两者都读取原始的 `foo.ts`，应用各自的更改，其中一项更改将丢失。
@@ -2361,6 +2359,21 @@ async execute(toolCallId, params) {
 ```
 
 **重要提示：** 对于字符串枚举，使用 `@earendil-works/pi-ai` 中的 `StringEnum`。`Type.Union`/`Type.Literal` 与 Google 的 API 不兼容。
+
+**结构化输出：** 当结果是数据时，声明 `outputSchema` 并返回匹配的 `structuredContent`。模型仍然收到 `content`；codemode 脚本这类编程调用方收到 `structuredContent` 而不是文本。没有 `outputSchema` 的工具以文本内容传给脚本。要报告仍携带数据的失败，返回带 `isError: true` 的结果而不是抛出错误：模型看到错误，脚本仍收到 `structuredContent`。
+
+**执行模式：** 来自一条助手消息的工具调用默认并行运行。当工具不能与其他调用并发时（例如它共享可变的内存状态），设置 `executionMode: "sequential"`。
+
+**其他定义字段：**
+
+| 字段                                                                                        | 用途                                                                                                 |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `defaultActive`                                                                             | 设为 `false` 时以不激活状态注册工具；`--tools`、`defaultTools` 设置或 `pi.setActiveTools()` 会激活它 |
+| `exposure`、`namespace`、`annotations`、`reachesTools`、`prepareLoadout`、`directCallError` | 控制模型和其他工具如何到达该工具；见[工具暴露](#tool-exposure)                                       |
+| `renderShell`、`renderCall`、`renderResult`                                                 | 自定义渲染；见[自定义渲染](#custom-rendering)                                                        |
+| `constrainedSampling`                                                                       | 可选的 Provider 端约束采样请求，用于工具的 argument                                                  |
+
+在注册前把工具定义赋给变量时，用 `defineTool()` 保留参数类型推断。
 
 **参数准备：** `prepareArguments(args)` 是可选的。如果定义，它在模式验证之前和 `execute()` 之前运行。用于在 pi 恢复旧会话时模拟旧的可接受输入形状——旧会话中存储的工具调用参数可能不再匹配当前的模式。返回您希望根据 `parameters` 验证的对象。保持公开模式的严格性。不要仅仅为了让旧的已恢复会话正常工作而向 `parameters` 添加不推荐使用的兼容性字段。
 
@@ -2476,6 +2489,8 @@ pi.registerTool({
 ```
 
 `ReadOperations.createReadStream` 是可选的。当它把文件作为 chunk 的异步可迭代对象返回时（Node 的 `Readable` 可以），`read` 只在内存中保留要显示的行，因此大文件可以用 `offset`/`limit` 读取；没有它时，`read` 会通过 `readFile` 加载整个文件。
+
+文件工具首先按原样使用路径。当原样路径不指向任何文件时，`read`、`edit`、`ls`、`grep` 和 `find` 会尝试模型常写错的写法（macOS 截图名中的 U+202F 写成普通空格、普通空格写成 U+00A0 或 U+3000、分解形式的重音符号、弯撇号）；`write` 从不这样做。使用自定义操作时，它们通过 `exists` 返回 `false`（`ls`、`find`），或 `access`（`read`、`edit`）或 `isDirectory`（`grep`）以 `code` 为 `ENOENT` 的错误拒绝，来得知原样路径不指向任何文件；其他任何拒绝（包括 `ENOTDIR`）都会结束查找，并按其发生时的写法报告。不使用自定义操作时，工具通过 `lstat` 在本地查找，因此按原样拼写的文件夹或悬空链接也会胜出。上面的 `test -r` 对缺失和不可读的文件同样失败，因此它的读取不会尝试其他写法。
 
 **操作接口：** `ReadOperations`、`WriteOperations`、`EditOperations`、`BashOperations`、`PowerShellOperations`、`LsOperations`、`GrepOperations`、`FindOperations`
 
@@ -2854,7 +2869,7 @@ pi.on('tool_call', async (event, ctx) => {
 });
 ```
 
-编排其他工具的工具可以在自己激活时用 `prepareLoadout(loadout)` 调整模型看到的内容。活动工具变化时它会运行，并收到已声明的工具、可调用的工具，以及每个已注册工具的 exposure、namespace 和 Prompt 准则。它返回已声明工具（包括它自己）的替换 `descriptions`，以及 `hiddenDeclarations`：请求中省略声明、但仍保持激活和可调用的活动工具。默认系统 Prompt 不把隐藏工具放进工具列表和规则；文件读取器被隐藏时，Skill 提示里也不点名任何工具，因此编排工具应自己展示它们的准则。`codemode` 只用这个钩子、`exposure`、`reachesTools` 和 `ctx.executeTool()`，所以另一个工具可以用不同的名字实现同样的行为。
+编排其他工具的工具可以在自己激活时用 `prepareLoadout(loadout)` 调整模型看到的内容。活动工具变化时它会运行，并收到已声明的工具、可调用的工具，以及每个已注册工具的 exposure、namespace 和 Prompt 准则。它返回已声明工具（包括它自己）的替换 `descriptions`，以及 `hiddenDeclarations`：请求中省略声明、但仍保持激活和可调用的活动工具。激活时，`directCallError(name, loadout)` 给出模型调用本轮没有的工具时的错误文本，替代 `Tool <name> not found`，例如告诉模型去哪里调用只能从脚本到达的工具（对它一无所知的工具返回 undefined）；它在调用时运行，使用当时的 loadout。本轮期间激活的工具（例如顺序批次中被 `tool_search` 激活的工具）在 `loadout.declared` 中，但在本轮仍然缺失，因此对已声明的工具返回 undefined。默认系统 Prompt 不把隐藏工具放进工具列表和规则；文件读取器被隐藏时，Skill 提示里也不点名任何工具，因此编排工具应自己展示它们的准则。`codemode` 只用这些钩子、`exposure`、`reachesTools` 和 `ctx.executeTool()`，所以另一个工具可以用不同的名字实现同样的行为。
 
 会触及其他工具的工具用 `reachesTools(input)` 声明一次调用可能触及哪些工具：`"all"`，或输入中可能点名它们的词。一个词指向名字包含该词的每个工具或 namespace。`tool_search` 总是返回 `"all"`。较晚注册工具的扩展在 `tool_call` 处理程序里用它，在调用运行前完成所需工具的注册，MCP 扩展对仍在连接的服务器就是这样做的。自己等待 [pending namespace](#piregisterpendingnamespacenamespace-ready--pigetpendingnamespaces) 的工具返回 `[]`，`codemode` 就是这样：它脚本的调用会等待所需的工具。MCP 扩展也只在同名工具声明了 `reachesTools` 时，才为 MCP 工具激活 `codemode` 或 `tool_search`。
 
@@ -3097,6 +3112,8 @@ ctx.ui.theme.fg('accent', '带样式的文本'); // 访问当前主题
 - 当您的扩展特定语法匹配时，返回您自己的建议
 - 否则委托给 `current.getSuggestions(...)`
 - 委托 `applyCompletion(...)`，除非您需要自定义插入行为
+
+条目的可选 `trigger` 指定其 `value` 中仅用于打开补全的前导字符。应用条目时编辑器会从文本中移除这些字符，并在光标仍位于插入的 token 内时，把它们放回传给 `getSuggestions`、`applyCompletion` 和 `shouldTriggerFileCompletion` 的 `lines` 中，因此您的 provider 能看到它补全的文本并继续在那里工作。`applyCompletion` 必须只替换光标前的 `prefix` 并保留该行其余内容；编辑器依赖这一点把结果映射回它的文本。内置的 `@` 文件条目设置 `trigger: "@"`：Prompt 得到的是 `src/main.ts`，接受文件夹后搜索会在该文件夹内继续。没有 `trigger` 的条目按原样插入。修改条目的包装逻辑应保留 `trigger`（`{ ...item, label }`）；不带它重建条目会插入 `@`。
 
 ```typescript
 pi.on('session_start', (_event, ctx) => {

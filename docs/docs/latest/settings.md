@@ -127,6 +127,7 @@ CLI 工具选项会为单次调用覆盖该设置。只含 `+name` 和 `-name` �
 | `images.blockImages`            | boolean                                  | `false`        | 阻止图片发送给模型。                                                                                                                                                                                                  |
 | `markdown.codeBlockIndent`      | string                                   | `"  "`         | 用于缩进渲染代码块的前缀。                                                                                                                                                                                            |
 | `markdown.mermaid`              | `"off" \| "final" \| "streaming"`        | `"streaming"`  | Mermaid 渲染模式。                                                                                                                                                                                                    |
+| `markdown.showLinkUrls`         | boolean                                  | `false`        | 在链接文本后打印链接目标，终端把链接变为可点击时也打印。                                                                                                                                                              |
 
 格式和平台细节见[主题](themes.md)和[终端设置](terminal-setup.md)。
 

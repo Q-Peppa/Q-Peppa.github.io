@@ -29,7 +29,7 @@ Provider 扩展是一种[扩展](extensions.md)，所以它遵循相同的加载
 
 对于静态端点和模型元数据之外还要自己做更多事的新集成，请优先使用完整 Provider。Pi 会在已注册的原生 Provider 之上组合 `models.json` 覆盖。
 
-只为已有 Provider 注册 `baseUrl` 或 `headers` 会保留它的内置模型。在旧式形式中提供 `models` 会替换该 Provider 在 chat、图片和分类器操作上的模型。省略 `type` 表示 `"chat"`；图片和分类器模型需要显式判别，并通过 `images` 和 `classifiers` 字段、按其 `api` 值提供实现。
+只为已有 Provider 注册 `baseUrl` 或 `headers` 会保留它的内置模型。在旧式形式中提供 `models` 会替换该 Provider 在 chat、图片和分类器操作上的模型。省略 `type` 表示 `"chat"`；图片和分类器模型需要显式判别。它们的实现来自 `images` 和 `classifiers` 字段，按 `api` 索引；使用内置图片或分类器 API（如 `typesafe-system-one`）的模型不需要提供实现。使用另一类型内置 API 的模型会被拒绝。
 
 <a id="redirect-an-existing-provider"></a>
 

@@ -14,27 +14,36 @@
 
 `providers` 下的每个键是 Provider ID。内置 Provider ID 会修改该 Provider。其他 ID 会新增 Provider，并需要在 Provider 或模型级别提供 `baseUrl` 和 `api`。
 
-| 字段             | 类型                       | 默认值  | 说明                                                                                                                                |
-| ---------------- | -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `name`           | string                     |         | 显示名称。                                                                                                                          |
-| `baseUrl`        | string                     |         | API 基础 URL。也作用于该 Provider 的内置模型。                                                                                      |
-| `apiKey`         | string                     |         | 字面 Key、`"$NAME"` 环境变量插值，或 `"!command"` 的输出。                                                                          |
-| `api`            | string                     |         | 该 Provider 模型使用的 API，例如 `"openai-completions"`、`"openai-responses"`、`"anthropic-messages"` 或 `"google-generative-ai"`。 |
-| `oauth`          | `"radius"`                 |         | OAuth 登录流程。需要 `baseUrl`。                                                                                                    |
-| `headers`        | object                     |         | 请求头。值的解析方式与 `apiKey` 相同。                                                                                              |
-| `compat`         | [object](#compatibility)   |         | Provider 和模型的兼容性覆盖。                                                                                                       |
-| `authHeader`     | boolean                    | `false` | 是否把解析后的 API Key 作为 `Authorization: Bearer` 发送。                                                                          |
-| `models`         | [`object[]`](#models)      |         |                                                                                                                                     |
-| `modelOverrides` | [object](#model-overrides) |         |                                                                                                                                     |
+| 字段                       | 类型                                  | 默认值  | 说明                                                                                                                                      |
+| -------------------------- | ------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                     | string                                |         | 显示名称。                                                                                                                                |
+| `baseUrl`                  | string                                |         | API 基础 URL。也作用于该 Provider 的内置模型。                                                                                            |
+| `apiKey`                   | string                                |         | 字面 Key、`"$NAME"` 环境变量插值，或 `"!command"` 的输出。                                                                                |
+| `api`                      | string                                |         | 该 Provider 的聊天模型使用的 API，例如 `"openai-completions"`、`"openai-responses"`、`"anthropic-messages"` 或 `"google-generative-ai"`。 |
+| `oauth`                    | `"radius"`                            |         | OAuth 登录流程。需要 `baseUrl`。                                                                                                          |
+| `headers`                  | object                                |         | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                    |
+| `compat`                   | [object](#compatibility)              |         | Provider 和模型的兼容性覆盖。                                                                                                             |
+| `authHeader`               | boolean                               | `false` | 是否把解析后的 API Key 作为 `Authorization: Bearer` 发送。                                                                                |
+| `models`                   | [`object[]`](#models)                 |         |                                                                                                                                           |
+| `modelOverrides`           | [object](#model-overrides)            |         |                                                                                                                                           |
+| `imageModelOverrides`      | [object](#image-model-overrides)      |         |                                                                                                                                           |
+| `classifierModelOverrides` | [object](#classifier-model-overrides) |         |                                                                                                                                           |
 
 <a id="models"></a>
 
 ## 模型
 
-每个 `models` 条目向该 Provider 添加一个模型。`id` 与已有模型相同的条目会替换它。
+每个 `models` 条目向该 Provider 添加一个模型。`type` 说明模型的用途：`"chat"`（默认）用于对话，`"image"` 用于图片生成，`"classifier"` 用于决策模型。`type` 和 `id` 都与已有模型相同的条目会替换它；聊天模型和决策模型可以共用同一个 `id`。
+
+Provider 的 `api` 适用于聊天模型。图片和决策模型自己设置 `api`，除非它们替换该 Provider 同类型同 `id` 的模型，此时沿用后者的 `api`。使用另一模型类型内置 API 的条目会被拒绝。
+
+<a id="chat-models"></a>
+
+### 聊天模型
 
 | 字段                            | 类型                     | 默认值     | 说明                                                                                                                                                                                           |
 | ------------------------------- | ------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                          | `"chat"`                 | `"chat"`   | 聊天模型。                                                                                                                                                                                     |
 | `id`                            | string                   |            | 必填。发给 API 的模型 ID。                                                                                                                                                                     |
 | `name`                          | string                   |            | 显示名称，也会被 `--model` 模式匹配。                                                                                                                                                          |
 | `api`                           | string                   |            | 覆盖 Provider 的 `api`。                                                                                                                                                                       |
@@ -63,11 +72,68 @@
 | `headers`                       | object                   |            | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                                                         |
 | `compat`                        | [object](#compatibility) |            | Provider 和模型的兼容性覆盖。                                                                                                                                                                  |
 
+<a id="image-models"></a>
+
+### 图片模型
+
+| 字段                            | 类型                    | 默认值      | 说明                                                                                                                                                             |
+| ------------------------------- | ----------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                          | `"image"`               |             | 必填。图片生成模型。                                                                                                                                             |
+| `id`                            | string                  |             | 必填。发给 API 的模型 ID。                                                                                                                                       |
+| `name`                          | string                  |             | 显示名称，也会被 `--model` 模式匹配。                                                                                                                            |
+| `api`                           | string                  |             | 此模型使用的 API。除非条目替换该 Provider 同类型同 ID 的模型（此时沿用其 api），否则必填；Provider 的 api 只适用于聊天模型。                                     |
+| `baseUrl`                       | string                  |             | 覆盖 Provider 的 `baseUrl`。                                                                                                                                     |
+| `input`                         | `("text" \| "image")[]` | `["text"]`  |                                                                                                                                                                  |
+| `inputLimits`                   | [object](#input-limits) |             |                                                                                                                                                                  |
+| `cost`                          | object                  |             |                                                                                                                                                                  |
+| `cost.input`                    | number                  |             | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.output`                   | number                  |             | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.cacheRead`                | number                  |             | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.cacheWrite`               | number                  |             | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.imageOutput`              | number                  |             | 图片输出费用，美元 / 百万 Token，用于生成图片的模型。图片输出 Token 使用该费率，其余输出（文本和 reasoning）使用 `output`。未设置时图片 Token 按 `output` 计费。 |
+| `cost.tiers`                    | `object[]`              |             | 作用于整次请求的定价档。匹配的最高输入阈值应用于整次请求。                                                                                                       |
+| `cost.tiers[].inputTokensAbove` | number                  |             | 必填。请求总输入超过该 Token 数时使用这一档。                                                                                                                    |
+| `cost.tiers[].input`            | number                  |             | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].output`           | number                  |             | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].cacheRead`        | number                  |             | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.tiers[].cacheWrite`       | number                  |             | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `headers`                       | object                  |             | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                           |
+| `output`                        | `("text" \| "image")[]` | `["image"]` | 输出模态。必须包含 "image"；"text" 表示模型也可以返回文本。                                                                                                      |
+
+<a id="classifier-models"></a>
+
+### 决策模型
+
+| 字段                            | 类型                           | 默认值     | 说明                                                                                                                                                             |
+| ------------------------------- | ------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                          | `"classifier"`                 |            | 必填。决策模型。                                                                                                                                                 |
+| `id`                            | string                         |            | 必填。发给 API 的模型 ID。                                                                                                                                       |
+| `name`                          | string                         |            | 显示名称，也会被 `--model` 模式匹配。                                                                                                                            |
+| `api`                           | string                         |            | 此模型使用的 API。除非条目替换该 Provider 同类型同 ID 的模型（此时沿用其 api），否则必填；Provider 的 api 只适用于聊天模型。                                     |
+| `baseUrl`                       | string                         |            | 覆盖 Provider 的 `baseUrl`。                                                                                                                                     |
+| `input`                         | `("text" \| "image")[]`        | `["text"]` |                                                                                                                                                                  |
+| `inputLimits`                   | [object](#input-limits)        |            |                                                                                                                                                                  |
+| `cost`                          | object                         |            |                                                                                                                                                                  |
+| `cost.input`                    | number                         |            | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.output`                   | number                         |            | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.cacheRead`                | number                         |            | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.cacheWrite`               | number                         |            | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.imageOutput`              | number                         |            | 图片输出费用，美元 / 百万 Token，用于生成图片的模型。图片输出 Token 使用该费率，其余输出（文本和 reasoning）使用 `output`。未设置时图片 Token 按 `output` 计费。 |
+| `cost.tiers`                    | `object[]`                     |            | 作用于整次请求的定价档。匹配的最高输入阈值应用于整次请求。                                                                                                       |
+| `cost.tiers[].inputTokensAbove` | number                         |            | 必填。请求总输入超过该 Token 数时使用这一档。                                                                                                                    |
+| `cost.tiers[].input`            | number                         |            | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].output`           | number                         |            | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].cacheRead`        | number                         |            | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.tiers[].cacheWrite`       | number                         |            | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `headers`                       | object                         |            | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                           |
+| `contextWindow`                 | number                         |            | 必填。上下文窗口，单位 Token。                                                                                                                                   |
+| `compat`                        | [object](#typesafe-system-one) |            | System One 分类器 API 的兼容性设置。                                                                                                                             |
+
 <a id="model-overrides"></a>
 
 ## 模型覆盖
 
-每个 `modelOverrides` 键是内置或扩展模型的 ID。未知 ID 会被忽略。`cost` 等对象字段与模型的对应值按字段合并；其他字段则替换它。
+每个 `modelOverrides` 键是内置或扩展聊天模型的 ID。未知 ID 会被忽略。`cost` 等对象字段与模型的对应值按字段合并；其他字段则替换它。`imageModelOverrides` 和 `classifierModelOverrides` 对图片和决策模型做同样的事，因此 ID 相同的聊天模型和图片模型可以分别修改。
 
 | 字段                            | 类型                     | 默认值 | 说明                                                                                                                                                                                           |
 | ------------------------------- | ------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -95,6 +161,59 @@
 | `samplingParamsByThinkingLevel` | object                   |        | 按 thinking 级别的 `samplingParams`，合并在 `samplingParams` 之上。                                                                                                                            |
 | `headers`                       | object                   |        | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                                                         |
 | `compat`                        | [object](#compatibility) |        | Provider 和模型的兼容性覆盖。                                                                                                                                                                  |
+
+<a id="image-model-overrides"></a>
+
+### 图片模型覆盖
+
+每个 `imageModelOverrides` 键是图片模型的 ID。
+
+| 字段                            | 类型                    | 默认值 | 说明                                                                                                                                                             |
+| ------------------------------- | ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                          | string                  |        | 显示名称，也会被 `--model` 模式匹配。                                                                                                                            |
+| `input`                         | `("text" \| "image")[]` |        |                                                                                                                                                                  |
+| `inputLimits`                   | [object](#input-limits) |        |                                                                                                                                                                  |
+| `cost`                          | object                  |        |                                                                                                                                                                  |
+| `cost.input`                    | number                  |        | 输入费用，美元 / 百万 Token。                                                                                                                                    |
+| `cost.output`                   | number                  |        | 输出费用，美元 / 百万 Token。                                                                                                                                    |
+| `cost.cacheRead`                | number                  |        | 缓存读取费用，美元 / 百万 Token。                                                                                                                                |
+| `cost.cacheWrite`               | number                  |        | 缓存写入费用，美元 / 百万 Token。                                                                                                                                |
+| `cost.imageOutput`              | number                  |        | 图片输出费用，美元 / 百万 Token，用于生成图片的模型。图片输出 Token 使用该费率，其余输出（文本和 reasoning）使用 `output`。未设置时图片 Token 按 `output` 计费。 |
+| `cost.tiers`                    | `object[]`              |        | 作用于整次请求的定价档。匹配的最高输入阈值应用于整次请求。                                                                                                       |
+| `cost.tiers[].inputTokensAbove` | number                  |        | 必填。请求总输入超过该 Token 数时使用这一档。                                                                                                                    |
+| `cost.tiers[].input`            | number                  |        | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].output`           | number                  |        | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].cacheRead`        | number                  |        | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.tiers[].cacheWrite`       | number                  |        | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `headers`                       | object                  |        | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                           |
+| `output`                        | `("text" \| "image")[]` |        | 输出模态。必须包含 "image"；"text" 表示模型也可以返回文本。                                                                                                      |
+
+<a id="classifier-model-overrides"></a>
+
+### 决策模型覆盖
+
+每个 `classifierModelOverrides` 键是决策模型的 ID。
+
+| 字段                            | 类型                           | 默认值 | 说明                                                                                                                                                             |
+| ------------------------------- | ------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                          | string                         |        | 显示名称，也会被 `--model` 模式匹配。                                                                                                                            |
+| `input`                         | `("text" \| "image")[]`        |        |                                                                                                                                                                  |
+| `inputLimits`                   | [object](#input-limits)        |        |                                                                                                                                                                  |
+| `cost`                          | object                         |        |                                                                                                                                                                  |
+| `cost.input`                    | number                         |        | 输入费用，美元 / 百万 Token。                                                                                                                                    |
+| `cost.output`                   | number                         |        | 输出费用，美元 / 百万 Token。                                                                                                                                    |
+| `cost.cacheRead`                | number                         |        | 缓存读取费用，美元 / 百万 Token。                                                                                                                                |
+| `cost.cacheWrite`               | number                         |        | 缓存写入费用，美元 / 百万 Token。                                                                                                                                |
+| `cost.imageOutput`              | number                         |        | 图片输出费用，美元 / 百万 Token，用于生成图片的模型。图片输出 Token 使用该费率，其余输出（文本和 reasoning）使用 `output`。未设置时图片 Token 按 `output` 计费。 |
+| `cost.tiers`                    | `object[]`                     |        | 作用于整次请求的定价档。匹配的最高输入阈值应用于整次请求。                                                                                                       |
+| `cost.tiers[].inputTokensAbove` | number                         |        | 必填。请求总输入超过该 Token 数时使用这一档。                                                                                                                    |
+| `cost.tiers[].input`            | number                         |        | 必填。输入费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].output`           | number                         |        | 必填。输出费用，美元 / 百万 Token。                                                                                                                              |
+| `cost.tiers[].cacheRead`        | number                         |        | 必填。缓存读取费用，美元 / 百万 Token。                                                                                                                          |
+| `cost.tiers[].cacheWrite`       | number                         |        | 必填。缓存写入费用，美元 / 百万 Token。                                                                                                                          |
+| `headers`                       | object                         |        | 请求头。值的解析方式与 `apiKey` 相同。                                                                                                                           |
+| `contextWindow`                 | number                         |        | 上下文窗口，单位 Token。                                                                                                                                         |
+| `compat`                        | [object](#typesafe-system-one) |        | System One 分类器 API 的兼容性设置。                                                                                                                             |
 
 <a id="input-limits"></a>
 
@@ -223,9 +342,11 @@
 
 也适用于 `google-vertex`。
 
-| 字段                 | 类型    | 默认值 | 说明                                                                                                                                                                                                                                  |
-| -------------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supportsStrictMode` | boolean |        | 模型是否通过 Gemini 的 `VALIDATED` function-calling 模式强制严格工具。默认：模型 ID 含 `gemini-3` 或更新版本（例如 `gemini-3-pro` 或 `vendor-gemini-4-argon`）时为 true，否则为 false。为版本号不在 ID 里的 Gemini 3+ 模型设为 true。 |
+| 字段                 | 类型                  | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | --------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supportsStrictMode` | boolean               |        | 模型是否通过 Gemini 的 `VALIDATED` function-calling 模式强制严格工具。内置目录会为 Gemini 3 及更新版本设置它。省略时：模型 ID 含 `gemini-3` 或更新版本（例如 `gemini-3-pro` 或 `vendor-gemini-4-argon`）时为 true，否则为 false。为版本号不在 ID 里的 Gemini 3+ 模型（例如 `gemini-helium`）设为 true。                                                                                                                                       |
+| `thinkingConfig`     | `"level" \| "budget"` |        | 模型如何接收 thinking 设置。`"level"` 发送 `thinkingConfig.thinkingLevel`（Gemini 3 及更新版本、Gemma 4），`"budget"` 按 Token 数发送 `thinkingConfig.thinkingBudget`（Gemini 2.5）。内置目录会设置它。省略时：模型 ID 为 Gemini 3 Pro 或 Flash、Gemini 4 及更新版本、gemini-flash-latest、gemini-flash-lite-latest 和 Gemma 4 时为 `"level"`，否则为 `"budget"`。为版本号不在 ID 里的 Gemini 3+ 模型（例如 `gemini-helium`）设为 `"level"`。 |
+| `requiresToolCallId` | boolean               |        | 函数调用和响应是否必须携带工具调用 ID。内置目录会为 Gemini 3 及更新版本设置它。省略时：模型 ID 含 `gemini-3` 或更新版本时为 true，`claude-*` 和 `gpt-oss-*` 模型也为 true，否则为 false。为版本号不在 ID 里的 Gemini 3+ 模型（例如 `gemini-helium`）设为 true。                                                                                                                                                                               |
 
 <a id="typesafe-system-one"></a>
 
@@ -233,10 +354,10 @@
 
 也适用于 `cloudflare-workers-ai-system-one`。
 
-| 字段                   | 类型                                         | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---------------------- | -------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `imageInput`           | `"assets" \| "images" \| "state-image-urls"` |        | 服务如何接收分类器图片。`"assets"` 发送 TypeSafe 的 assets 映射（PNG 和 JPEG），并从 state 引用这些图片，这是 TypeSafe 以及 Workers AI 上的 Jev 所期望的。`"images"` 发送 Clef 的 images 列表，内容是 data URL（PNG、JPEG 和 WebP，最多四张），这是 Workers AI 上的 Clef 所期望的。`"state-image-urls"` 把 `image_url` 部分放在 state 之前，这是 OpenRouter 所期望的；OpenRouter 会丢掉 assets 且不报错。根据 Provider、`baseUrl` 和模型 ID 自动检测。分类器模型从 Provider 级 `compat` 读取它；`models` 和 `modelOverrides` 条目只作用于聊天模型。 |
-| `sendImageOptInHeader` | boolean                                      |        | 带图片的请求是否发送 `TypeSafe-Danger-Zone-Images: true` 头。TypeSafe 自己的 API 对其实验性图片输入要求这个头。对 `typesafe-system-one` API 默认为 true，除非模型被检测为 OpenRouter。                                                                                                                                                                                                                                                                                                                                                              |
+| 字段                   | 类型                                         | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageInput`           | `"assets" \| "images" \| "state-image-urls"` |        | 服务如何接收分类器图片。`"assets"` 发送 TypeSafe 的 assets 映射（PNG 和 JPEG），并从 state 引用这些图片，这是 TypeSafe 以及 Workers AI 上的 Jev 所期望的。`"images"` 发送 Clef 的 images 列表，内容是 data URL（PNG、JPEG 和 WebP；数量上限由模型的 `inputLimits.images.maxPerRequest` 决定），这是 Workers AI 上的 Clef 所期望的。`"state-image-urls"` 把 `image_url` 部分放在 state 之前，这是 OpenRouter 所期望的；OpenRouter 会丢掉 assets 且不报错。根据 Provider、`baseUrl` 和模型 ID 自动检测。分类器模型从 Provider 级 `compat`、它们的 `models` 条目和它们的 `classifierModelOverrides` 条目读取它。 |
+| `sendImageOptInHeader` | boolean                                      |        | 带图片的请求是否发送 `TypeSafe-Danger-Zone-Images: true` 头。TypeSafe 自己的 API 对其实验性图片输入要求这个头。对 `typesafe-system-one` API 默认为 true，除非模型被检测为 OpenRouter。                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ---
 

@@ -57,7 +57,7 @@ const { session } = await createAgentSession({
 
 `session.dispose()` 会中止活动工作、让扩展 context 失效、断开与 Agent 的连接，并移除事件监听器。会话不再需要时调用它。
 
-`AgentSessionRuntime` 增加了 `newSession()`、`switchSession()`、`fork()` 和 `importFromJsonl()`。每个操作都会替换活动的 `AgentSession`，并为目标工作目录重新创建服务。
+`AgentSessionRuntime` 增加了 `newSession()`、`switchSession()`、`fork()` 和 `importFromJsonl()`。每个操作都会替换活动的 `AgentSession`，并为目标工作目录重新创建服务。被替换的模型运行时会被释放，因此工厂每次必须返回一个新的或同一个模型运行时，不能返回之前用过的实例。
 
 runtime 替换之后，订阅属于旧的 `AgentSession`，必须重新绑定。见[会话 runtime 示例](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/sdk/13-session-runtime.ts)。
 

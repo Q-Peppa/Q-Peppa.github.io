@@ -66,7 +66,7 @@ Pi 直接集成 llama.cpp router。Router 会发现 GGUF 文件并按需加载�
 
 这个占位 Key 让模型对 Pi 可用；Ollama 会忽略它。对于需要认证的端点，`apiKey` 和 header 值可以使用 `$NAME` 或 `${NAME}` 环境变量插值、字面量，或以 `!command` 开头。`$$` 和 `$!` 会生成字面的 `$` 和 `!`。`models.json` 中的命令在请求时运行，Pi 不会缓存结果。
 
-打开 `/model` 会重新加载该文件。`models` 条目会添加或替换该 Provider 上同 ID 的模型。用 `modelOverrides` 修改已有内置或扩展提供的模型的元数据，而不替换该 Provider 的模型列表。未知的 override ID 会被忽略。
+打开 `/model` 会重新加载该文件。`models` 条目会添加或替换该 Provider 上同类型和 ID 的模型；条目默认是聊天模型，除非设置了 `type`（见[声明决策模型和图片模型](#declare-decision-and-image-models)）。用 `modelOverrides` 修改已有内置或扩展提供的聊天模型的元数据，而不替换该 Provider 的模型列表；图片和决策模型用 `imageModelOverrides` 或 `classifierModelOverrides`。未知的 override ID 会被忽略。
 
 要把内置 Provider 转到代理，只设置它的 `baseUrl`。它的模型和认证保持不变：
 
@@ -164,13 +164,13 @@ Pi 先对不支持的 thinking level 做钳制，然后按此顺序合并模型 
 
 ## 使用决策模型
 
-决策模型（在 Pi 的 API 中列在 `classifier` 模型类型下）不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，通过 GitHub Copilot 提供 GPT-6 Luna Decisions 和 Microsoft-Decision-1，通过 OpenCode Zen 和 Go 提供 Gemini Decision 1 和 GPT-6 Luna Decision，以及 Baseten 的 bison-1、groundhog-1、elephant-1、mammoth-1 和 joey-1：
+决策模型（在 Pi 的 API 中列在 `classifier` 模型类型下）不用于对话。它们回答关于 JSON 状态的带类型问题：从若干选项中选一个、回答是否，或给出分数，每项都带概率。Pi 通过这些 Provider 提供 TypeSafe 的 Jev 模型，通过 Workers AI 和 OpenRouter 提供 Cloudflare 的 Clef、Clef Flash 和 Clef Omni 模型，通过 Workers AI 提供 Clef 2，通过 [Decisions API](https://developers.openai.com/api/docs/guides/decisions) 提供 OpenAI 的 GPT-6 Luna，通过 GitHub Copilot 提供 GPT-6 Luna Decisions 和 Microsoft-Decision-1，通过 OpenCode Zen 和 Go 提供 Gemini Decision 1 和 GPT-6 Luna Decision，以及 Baseten 的 bison-1、groundhog-1、elephant-1、mammoth-1 和 joey-1：
 
 | Provider                | 模型 ID                                                                                                                                                                                                                  | 认证                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
 | `typesafe`              | `jev-latest`                                                                                                                                                                                                             | `TYPESAFE_API_KEY`                              |
 | `openrouter`            | `typesafe/jev-1.13`、`typesafe/jev-1.14`、`~typesafe/jev-latest`、`cloudflare/clef`、`cloudflare/clef-flash`、`cloudflare/clef-omni`                                                                                     | `OPENROUTER_API_KEY` 或 `/login`                |
-| `cloudflare-workers-ai` | `typesafe/jev`、`typesafe/jev-1.14.0`、`@cf/cloudflare/clef`、`@cf/cloudflare/clef-flash`、`@cf/cloudflare/clef-omni`                                                                                                    | `CLOUDFLARE_API_KEY` 和 `CLOUDFLARE_ACCOUNT_ID` |
+| `cloudflare-workers-ai` | `typesafe/jev`、`typesafe/jev-1.14.0`、`@cf/cloudflare/clef-2`、`@cf/cloudflare/clef`、`@cf/cloudflare/clef-flash`、`@cf/cloudflare/clef-omni`                                                                           | `CLOUDFLARE_API_KEY` 和 `CLOUDFLARE_ACCOUNT_ID` |
 | `vercel-ai-gateway`     | `typesafe-ai/jev`                                                                                                                                                                                                        | `AI_GATEWAY_API_KEY`                            |
 | `opencode`              | `jev-1.13`、`jev-1.13-free`、`jev-1.14`、`gemini-decision-1`、`gpt-6-luna-decision`                                                                                                                                      | `OPENCODE_API_KEY`                              |
 | `opencode-go`           | `jev-1.14`、`gemini-decision-1`、`gpt-6-luna-decision`                                                                                                                                                                   | `OPENCODE_API_KEY`                              |
@@ -203,13 +203,53 @@ return result.answers;
 
 [Codemode](codemode.md#classify) 描述了问题和答案的类型。
 
-`input` 包含 `"image"` 的决策模型还会判断通过 `images` 传入的图片；其他决策模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef、Baseten 模型，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，每次请求最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
+`input` 包含 `"image"` 的决策模型还会判断通过 `images` 传入的图片；其他决策模型对它们返回错误。图片输入可用于 GPT-6 Luna、来自 `typesafe` 和 `cloudflare-workers-ai` 的 Jev、来自 `cloudflare-workers-ai` 的 Clef、Baseten 模型，以及目录列出图片输入的 OpenRouter 模型。Jev 接受 PNG 和 JPEG，TypeSafe 自己的 API 上图片输入是实验性的。Clef 接受 PNG、JPEG 和 WebP，Clef 2 每次请求最多 32 张，其他 Clef 模型最多四张。来自 `vercel-ai-gateway` 和 `opencode` 的 Jev 只接受文本。
 
 每个 System One 服务用自己的请求格式接收图片，由模型的 `compat.imageInput` 设置。内置模型会设置它，因此覆盖 Provider 的 `baseUrl` 会保留它。代理其他服务决策模型的自定义 Provider 在 `models.json` 的 Provider 级 `compat` 中设置它（见 [System One 兼容性](models-configuration.md#typesafe-system-one)）。OpenRouter 尤其会以 TypeSafe 的格式应答且不报错，但会丢掉图片。
 
 当服务报告 Token 数时（所有 System One 服务都会），`result.usage` 会带上它们及其费用。Pi 把脚本的 `classify()` 调用用量加到 `codemode` 工具结果上，因此会计入页脚和 `/session` 的会话费用。费用使用模型目录中的价格；没有价格的模型（例如 TypeSafe 直接的 `jev-latest`）报告 Token 但不计费。
 
 扩展通过 `ctx.modelRegistry.classify()` 调用决策模型，不经过 codemode。[虚拟模型](virtual-models.md#route-requests)可以用它们来路由请求；见 `jev-router.ts` 示例。
+
+<a id="declare-decision-and-image-models"></a>
+
+### 声明决策模型和图片模型
+
+`models.json` 中带 `"type": "classifier"` 的条目声明一个决策模型，带 `"type": "image"` 的条目声明一个图片模型。它们需要自己的 `api`（Provider 级 `api` 只适用于聊天模型），以及来自条目或 Provider 的 base URL，除非它们替换该 Provider 同类型同 ID 的模型，此时沿用后者的 `api` 和 base URL。聊天模型和决策模型可以共用同一个 ID，例如一台服务器为两者提供相同的权重：
+
+```json
+{
+  "providers": {
+    "home": {
+      "baseUrl": "http://localhost:4000/v1",
+      "api": "openai-completions",
+      "apiKey": "home",
+      "models": [
+        { "id": "gemma4" },
+        { "type": "classifier", "id": "gemma4", "api": "typesafe-system-one", "contextWindow": 32768 }
+      ]
+    }
+  }
+}
+```
+
+早于决策和图片条目的 Pi 版本会忽略 `type`：它们把第二个条目读作聊天模型，从而替换第一个。
+
+任何内置的决策和图片 API 都能用于任何 Provider：决策模型有 `typesafe-system-one`、`cloudflare-workers-ai-system-one`、`openai-decisions`、`llama-cpp-classify` 和 `pi-decision`，图片模型有 `openrouter-images`、`openrouter-chat-images` 和 `pi-image`。Provider 自己实现的 API 优先，例如 Cloudflare 的实现会补上 account ID。使用另一模型类型内置 API 的条目会被拒绝，例如没有 `type` 却使用 `typesafe-system-one` 的条目。
+
+`modelOverrides` 修改聊天模型。`imageModelOverrides` 和 `classifierModelOverrides` 修改图片和决策模型，因此 ID 相同的聊天模型和图片模型（例如 OpenRouter 的 `google/gemini-3-pro-image`）可以分别修改：
+
+```json
+{
+  "providers": {
+    "typesafe": {
+      "classifierModelOverrides": {
+        "jev-latest": { "name": "Jev", "inputLimits": { "images": { "maxPerRequest": 2 } } }
+      }
+    }
+  }
+}
+```
 
 <a id="use-image-models"></a>
 

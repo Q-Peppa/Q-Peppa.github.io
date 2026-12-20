@@ -77,11 +77,11 @@ ChatGPT Business 工作区有自己的用量限额；达到限额时，请工作
 2. 在浏览器里用拥有 AI Ultra 套餐的 Google 账号继续，并允许访问。
 3. Pi 显示 "Google AI Ultra plan connected"。用 `/model` 选择模型。
 
-模型：Gemini 4 Hydrogen、Gemini 4 Neon、Gemini 4 Carbon 和 Gemini 3.5 Flash-Lite。
+模型：Gemini Helium、Gemini Hydrogen、Gemini Neon、Gemini Carbon 和 Gemini 3.5 Flash-Lite。
 
 需要注意：
 
-- 套餐为 Pi 中的 Gemini 模型提供每月额度，四个模型共用。额度用完后 Pi 会停止并显示 Google 的消息，Google 提供了重置时间时会一并显示。在此之前可以改用 Gemini API Key。
+- 套餐为 Pi 中的 Gemini 模型提供每月额度，五个模型共用。额度用完后 Pi 会停止并显示 Google 的消息，Google 提供了重置时间时会一并显示。在此之前可以改用 Gemini API Key。
 - Google 会在 7 天后结束登录。届时 Pi 会要求你再运行一次 `/login`。
 - 套餐上的请求遵循 Google 的 [Unpaid Services 条款](https://ai.google.dev/gemini-api/terms#unpaid-services)：Google 可能记录并审查 Prompt 和响应。
 - 如果想改用 Gemini API Key，在 `/login` 的 API keys 下选择 **Google**，或设置 `GEMINI_API_KEY`。这些请求按该 Key 计费。
