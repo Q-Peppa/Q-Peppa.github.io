@@ -2,6 +2,159 @@
 
 > Pi Coding Agent 及其子包的版本发布记录。
 
+## v1.11.0（2026-12-21）
+
+<details>
+<summary><strong>Pi Coding Agent</strong></summary>
+
+新功能
+
+- **`models.json` 中的决策模型和图片模型** – 在任何 Provider 上用 `"type": "classifier"` 或 `"type": "image"` 声明它们，并用 `classifierModelOverrides` 和 `imageModelOverrides` 调整内置模型。见[声明决策模型和图片模型](/docs/latest/models#declare-decision-and-image-models)和[使用决策模型](/docs/latest/models#use-decision-models)。
+- **新模型** – `anthropic` Provider 上的 Claude Opus 5.6 和 Claude Sonnet 5.6，以及 Gemini Helium（现在是 Google AI Ultra 套餐的默认模型）。见 [Google AI Ultra 套餐](/docs/latest/subscriptions#google-ai-ultra-plan)。
+- **Radius 选择默认模型并显示计费方式** – 没有会话或已保存的模型时，Pi 使用 Radius 为你的账号推荐的模型；页脚在会话成本旁显示 `(sub)` 或 `(payg)`，Radius 切换到按量付费额度时 Pi 会提醒。见 [Radius](/docs/latest/providers#radius)。
+- **`@` 文件补全插入普通路径** – 选中的文件和文件夹进入 prompt 时不带 `@`，文件工具保留路径开头的 `@` 和 Unicode 空格（`@types/global.d.ts`、`会議　メモ.md`）。
+- **长会话记录和长 prompt 更快** – 流式帧按自身成本间隔，因此渲染最多约占半个 CPU 核，未变的组件每帧不耗工作，在 1000 行的 prompt 中按上键只需 0.5 ms，原为 365 ms。
+- **可点击的 Markdown 文件链接** – 指向文件路径的链接以 `file://` 打开，终端无法打开的链接渲染为纯文本，`markdown.showLinkUrls` 设置会在可点击链接旁打印链接目标。见[终端与显示](/docs/latest/settings#terminal-and-display)。
+
+新增
+
+- 添加了 `markdown.showLinkUrls` 设置（在 `/settings` 中为 "Show link URLs"），用于在可点击链接旁打印链接目标
+- 添加了 `ModelRuntime.dispose()`：它停止模型运行时的目录刷新和认证解析，并在正在进行的凭证写入完成后 resolve。`AgentSessionRuntime` 会对被会话替换淘汰的模型运行时调用它；给每个会话同一个模型运行时的工厂保持它可用，但不能再返回已淘汰的那个（[#11692](https://github.com/earendil-works/pi/issues/11692)）
+- 为 `models.json` 添加了决策模型和图片模型：条目用 `"type": "classifier"` 或 `"type": "image"` 声明，并指定自己的 `api`，可在任何 Provider 上使用。每个内置的决策和图片 API 都为没有自带实现的 Provider 服务，像 chat API 一样；Provider 自己的实现仍然优先。在另一种模型类型的内置 API 上的条目会被拒绝，而不会变成一个坏模型。旧版 pi 会忽略 `type`，并把这样的条目作为 chat 模型添加（[#12140](https://github.com/earendil-works/pi/issues/12140)）
+- 为 `models.json` 的 Provider 添加了 `imageModelOverrides` 和 `classifierModelOverrides`：图片和决策模型的 `modelOverrides`（[#11223](https://github.com/earendil-works/pi/issues/11223)）
+- 添加了 `ToolDefinition.directCallError(name, loadout)`：工具激活时，它给出模型直接调用本轮没有的工具时的错误文本，而不是 `Tool <name> not found`
+- 给 `anthropic` Provider 添加了 Claude Opus 5.6（`claude-opus-5-6`）和 Claude Sonnet 5.6（`claude-sonnet-5-6`），effort 等级从 `low` 到 `max`
+- 给 `cloudflare-workers-ai` 添加了 Cloudflare 的 Clef 2 决策模型（`@cf/cloudflare/clef-2`），每个请求最多 32 张图片（[#13210](https://github.com/earendil-works/pi/issues/13210)）
+- Radius 浏览器登录也接受粘贴的重定向 URL，回调端口被占用时回退到空闲端口
+- 使用 Radius Provider 时，页脚在预估会话成本旁显示 `(sub)`（会员额度）或 `(payg)`（按量付费额度）。该标签只在 Pi 观察到的最新 HTTP 2xx 响应属于所选模型时出现。Radius 报告该模型从会员额度切换到按量付费额度时，Pi 立即提醒，不等流结束
+
+变更
+
+- 编辑器中的 `@` 文件补全把选中的文件和文件夹作为普通路径插入，不带 `@`（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- `powershell` 工具会设置 `POWERSHELL_TELEMETRY_OPTOUT=1`，除非环境中已设置：PowerShell 7（`pwsh`）会跳过启动遥测，在每条 `pwsh` 命令约 330 ms 的启动时间中省约 25 ms
+- 扩展和资源路径（设置、`--extension`、包 manifest）不再把 Unicode 空格替换为 ASCII 空格，所以 `my　extension.ts`（U+3000）能加载；首尾空白仍像以前一样裁剪。内部路径辅助函数的 `normalizeUnicodeSpaces` 选项已移除
+- `read` 工具在图片结果中标明文件名（`Read image file shots/a.png [image/png]` 而不是 `Read image file [image/png]`），这样读取多张图片后模型能分辨图片来自哪个文件
+- `codemode` 激活时，模型直接调用只有脚本能到达的工具（code mode 后面的 MCP 工具、未加载的 `codemode` 或 `deferred` 工具）会以 "Tool X is not available as a direct tool call: call it from a codemode script, as `await tools.X(args)`" 失败，而不是 "Tool X not found"
+- `codemode` 工具的描述说明脚本没有 Node 或浏览器 API（`process`、`require`、`fs`、`fetch`、计时器），这样模型不再在脚本中调用它们
+- Google AI Ultra 套餐的默认模型改为 Gemini Helium（`gemini-helium`），原为 Gemini 4 Hydrogen
+- 使用 Radius 时，Pi 现在默认使用 Radius 为你的账号推荐的模型。显式选择、恢复会话的模型或保存的偏好优先
+- OAuth 登录落地页跟随系统的浅色或深色外观（原为仅深色）
+
+修复
+
+- 修复 thinking 等级选择器显示大多数模型并不使用的 Token 预算（`high` 为约 16k Token，`xhigh` 为约 32k）的问题：自适应的 Claude、GPT-5 和 Gemini 3 模型使用 effort 等级，按预算的模型为 `xhigh` 也发送 16k Token。选择器现在描述等级时不带 Token 数量
+- 修复会话打开时压缩之后聊天没有提示早先消息已消失的问题：重绘的聊天从第一条保留的消息开始，摘要在其下方。现在聊天顶部显示一个框，说明早先消息已压缩到下面的摘要中，且 `/tree` 显示完整历史。重新打开的会话本来就从摘要开始，不显示该框
+- 修复 Windows 上 `powershell` 和 `bash` 工具在每条命令前都查找 shell 的问题，这会启动 `where.exe`（Git 不在 `Program Files` 时还会启动 `git var`）并每次阻塞 pi 约 100 到 250 ms：它们会记住找到的 shell（包括 Store/MSIX 的 `pwsh.exe`），只在文件消失后再查找（一条 `pwsh` 命令约 456 ms，现在约 331 ms）。Linux 和 macOS 不变
+- 修复文件工具丢掉路径开头 `@` 的问题：`read` `@types/global.d.ts` 会改为读 `types/global.d.ts` 而失败，`write` 会新建 `types/` 目录。工具现在按给定路径使用；自定义工具不再需要去掉开头的 `@`（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- 修复文件工具把路径中的 Unicode 空格变成普通空格的问题，导致名称含这种空格的文件无法读写：`会議　メモ.md`（U+3000）会变成 `会議 メモ.md`。`write` 按原样使用路径；`read`、`edit`、`ls`、`grep` 和 `find` 先尝试原样路径，再尝试 macOS 变体（AM/PM 前的 U+202F、NFD、弯撇号），然后尝试普通空格的路径及其变体，只改变给定的拼写（`file://` URL 解码后的路径），从不改变 cwd。按原样命名的条目（包括只读文件、文件夹、悬空链接，或在预期是文件夹的位置上的文件）总是优先，因此工具会在实际发生的拼写上报告为什么打不开，而不是使用另一个文件；通过其他拼写匹配时，`edit` 的消息和 patch 会指明它。使用自定义操作时，`access`（`read`、`edit`）和 `isDirectory`（`grep`）通过以 `ENOENT` 拒绝来报告路径不存在，`exists`（`ls`、`find`）则回答 `false`；`edit` 在查找文件时保持它在文件修改队列中的位置
+- 修复 Mermaid Markdown 转换器在每一帧都对流式消息的整段文本做词法分析的问题，即使其中没有图表：不含 "mermaid" 一词的文本原样返回。流式输出 30 KB 回答的 CPU 占用减少 12% 到 18%（[#6665](https://github.com/earendil-works/pi/issues/6665)，[#13056](https://github.com/earendil-works/pi/pull/13056) 由 [@petrroll](https://github.com/petrroll) 贡献）
+- 修复指向相对或绝对文件路径的 Markdown 链接显示为可点击但没有作用的问题；存在的文件现在以 `file://` 链接打开（相对会话 cwd 解析，去掉行号后缀），其他无法打开的链接渲染为纯文本并附上目标
+- 修复自渲染工具行（`edit` 工具）在每一帧都重新构建其行的问题，这会导致整个会话记录比较并复制它们：未变化的行返回相同的行（[#13060](https://github.com/earendil-works/pi/pull/13060)）
+- 修复编辑器中隐藏时发生主题变化后缓存颜色过时的问题（在 `/settings` 或被覆盖的扩展对话框之后恢复）、预览加载失败的主题后，以及 `session_start` 对话框打开时主题文件变化的情况（[#13061](https://github.com/earendil-works/pi/pull/13061)）
+- 修复页脚每一帧都遍历所有会话条目来查找会话名的问题：查找会保留答案，只遍历之后追加的条目（[#11567](https://github.com/earendil-works/pi/issues/11567)，[#13078](https://github.com/earendil-works/pi/pull/13078)）
+- 修复在 `/new`、`/resume`、`/fork` 或 RPC `new_session` 之后，pi 在 OAuth Token 刷新期间退出时 OAuth 登录仍会丢失的问题：退出只等待当前会话的凭证写入。被替换会话的模型运行时现在不再发起新的 OAuth 刷新，退出会等待它已经发起的刷新（[#11692](https://github.com/earendil-works/pi/issues/11692)）
+- 修复通过 ssh 安装的 git 包在启动时检查更新时，若没有 ssh agent 持有密钥，会在 TUI 上弹出 ssh 密码短语提示的问题：pi 读取其输出的 git 命令现在以 `BatchMode=yes` 运行 ssh，除非设置了 `GIT_SSH_COMMAND`（[#8417](https://github.com/earendil-works/pi/issues/8417)，[#13081](https://github.com/earendil-works/pi/pull/13081)）
+- 修复 `models.json` 覆盖的 `headers` 输给扩展模型定义上的同名 header 的问题，尽管覆盖元数据优先；覆盖的 header 现在最后应用
+- 修复使用 llama.cpp API 的 `models.json` 或扩展 chat 模型在 llama.cpp 列出第一个模型之前走到 pi 的通用客户端（没有 llama.cpp 自己的请求处理）的问题；以及目录刷新移除 Provider 在该 API 上的最后一个模型时，该 API 上的请求切换客户端的问题。Provider 现在列出它实现的 API（`Provider.chatApis`、`classifierApis`、`imageApis`），pi 也按该列表路由，并结合 Provider 的模型
+- 修复 API 其 Provider 未实现的决策模型仍被发送到 Provider 的分类器的问题（在 llama.cpp 上，拼错的 API 会运行 `llama-cpp-classify`）：现在会以 "has no classifier implementation" 失败
+- 修复全屏模式下外部编辑器打开时 `Ctrl+G` 只让会话的第一行可见的问题。现在它会清除终端回滚缓冲区并打印完整会话记录
+- 修复 ID 中没有版本的 Gemini 模型（`gemini-helium`、`gemini-pro-latest` 等）在 `google` 和 `google-vertex` Provider 上得到 Token 预算而不是 thinking 等级、没有 tool call ID 且没有 strict 工具的问题。对于 `models.json` 中的这类模型，设置 `compat.thinkingConfig`、`compat.requiresToolCallId` 和 `compat.supportsStrictMode`
+- 修复 `gemini-flash-latest` 提供 Google 拒绝的 `minimal` thinking 等级的问题，以及 `gemini-flash-latest` 和 `gemini-flash-lite-latest` 显示错误价格的问题
+- 修复登录一个 Provider 或刷新其目录后，模型选择器可能显示你的账号在另一个 Provider 上无法使用的模型的问题
+- 修复取消 Provider 的目录刷新后，已移除的模型可能留在选择器中，或导致 Pi 使用过时模型设置的问题
+- 修复工具的 schema 含 JSON Schema 之外的关键字（如 OpenAPI 的 `nullable`）时 Claude Opus 5.6 和 Sonnet 5.6 拒绝整个请求的问题，以及它们的 `schema_enforcement_failed` stop reason 以 "Unhandled stop reason" 失败的问题：这类工具以非 strict 发送，并重试请求
+- 修复 Radius 凭证被发送到非签发它的网关的问题（例如 `PI_RADIUS_GATEWAY` 改变之后），以及另一个网关的缓存 Radius 目录被恢复的问题：这类凭证现在会要求你重新登录 Radius，这类目录会重新获取
+- 修复检查 Provider 认证（例如获取模型列表）时可能刷新过期 OAuth Token 的问题（[#11692](https://github.com/earendil-works/pi/issues/11692)）
+- 修复在补全列表过时时接受补全项（在刷新的列表到达前打了键）会替换错误文本范围的问题（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- 修复长会话记录在消息流式输出时占满一个核心的问题：内容帧现在按近期成本间隔，因此渲染最多约占半个核心（[#7730](https://github.com/earendil-works/pi/issues/7730)，[#9549](https://github.com/earendil-works/pi/issues/9549)，[#13053](https://github.com/earendil-works/pi/pull/13053)）
+- 修复长 prompt 下编辑器中光标移动和打字慢的问题：在 1000 行的 prompt 中按上键 0.5 ms 而不是 365 ms，打字 0.8 ms 而不是 92 ms（[#8029](https://github.com/earendil-works/pi/issues/8029)，[#13054](https://github.com/earendil-works/pi/pull/13054)）
+- 修复在大 prompt 中输入时编辑器撤销历史无限增长的问题：现在保留最近 1000 步（[#13059](https://github.com/earendil-works/pi/pull/13059)）
+- 修复全屏在每一流式帧复制整个会话记录两次的问题（[#13064](https://github.com/earendil-works/pi/pull/13064)）
+- 修复模糊模型搜索对“模型词+版本”排序错误的问题：`opus55` 在 Claude Opus 5.5 之前找到 Claude Sonnet 5.5
+- 修复终端宽度变化时全屏丢失滚动位置的问题（[#13255](https://github.com/earendil-works/pi/issues/13255)）
+
+</details>
+
+<details>
+<summary><strong>Pi AI</strong></summary>
+
+新增
+
+- 导出了 `mergeHeaders()`：在一组请求 header 上覆盖另一组，名称不区分大小写，与 `Models` 合并认证和请求的 header 方式相同
+- 给 `AuthInteraction` 添加了可选的 `catchRedirect` 成员（类型 `AuthRedirectRequest`、`AuthRedirectAccepts`、`AuthRedirect`）：应用可以自己捕获浏览器登录的重定向，例如在自己的 web 服务器上，而不是走流程的回环回调服务器；`Models.login` 会转发它。Radius 浏览器登录使用它，也接受粘贴的重定向 URL，并在回调端口被占用时回退到空闲端口。见 [OAuth Providers](https://github.com/earendil-works/pi/blob/main/packages/ai/README.md#oauth-providers)
+- 给 `ModelsStoreEntry` 添加了可选的 `source`：Provider 获取持久化目录的来源，适用于来源可能在两次运行之间变化的 Provider（Radius 存储其网关的 origin）。存储原样保留它
+- 给 Radius OAuth 凭证添加了签发网关（`gateway`，其 origin），在登录和每次刷新时记录
+- 给 `select` 登录提示（`AuthPrompt`）添加了可选的 `default`：应用可不询问就选择的选项。Anthropic、OpenAI Codex 和 Radius 登录将其设为浏览器登录；忽略它的应用仍像以前一样询问
+- 添加了 `@earendil-works/pi-ai/providers/model-data-generated-at` 和 `getBuiltinModelDataGeneratedAt()`：内置模型数据的生成时间，只从它的 manifest 读取，因此一次加载一个 Provider 的应用能判断远程目录是否更新，而无需导入 `providers/all`（所有 Provider）。`providers/all` 仍像以前一样重新导出它
+- 添加了 `@earendil-works/pi-ai/providers/openrouter-user-models` 和 `personalizeOpenRouterCatalog()`，使应用可以把目录缩小到某个 OpenRouter key 的模型，而无需加载 OpenRouter Provider 及其模型数据。它的上下文字段现在只接受 `credential`、`baseUrl` 和 `signal`（完整的 `RefreshModelsContext` 仍然适用）。`providers/openrouter` 仍像以前一样重新导出它
+- 给 `cloudflare-workers-ai` 添加了 Cloudflare 的 Clef 2 决策模型（`@cf/cloudflare/clef-2`）。System One 分类器现在从 `inputLimits.images.maxPerRequest` 读取图片数量上限：Clef 2 为 32，Workers AI 上的其他 Clef 模型为 4（[#13210](https://github.com/earendil-works/pi/issues/13210)）
+- 给 `Provider` 添加了可选的 `chatApis`、`classifierApis` 和 `imageApis`：它按模型类型实现的 API，甚至在列出这些 API 上的模型之前就存在。`createProvider()` 从它的 `api`、`classifiers` 和 `images` 映射填充它们；单一 `api` 实现列出创建该 Provider 时的模型 API。Radius Provider 设置了它们。不设置则没有变化：调用方也会计入 Provider 列出了模型的 API
+- 给 `@earendil-works/pi-ai/compat` 添加了分类器 API 注册表（`registerClassifierApiProvider()`、`getClassifierApiProvider()`），与 chat 和图片的并列，所有内置分类器 API 都已注册。图片注册表现在也包含 `pi-image`
+- 给 `@earendil-works/pi-ai/utils/oauth-page` 添加了 `oauthPageHtml()`（带 `OAuthPageOptions`）和 `OAUTH_PAGE_STYLE`：带 Pi logo 和自定义文本的 OAuth 落地页及其唯一的内联样式表，使服务器可以通过 hash 在 Content-Security-Policy 中允许它
+- 给 `radiusProvider()` 和 `createRadiusOAuth()`（`RadiusOAuthOptions`）添加了可选的 `product`：应用登录所用的名称，同 Radius 命名其产品的方式（`pi-roam`）。登录在授权请求和设备流中发送它，Radius 据此决定为新账号或未充值账号提供什么；它不授予任何权限，不知道它的 Radius 会忽略它
+- 给 `google-ai-ultra` Provider 添加了 Gemini Helium（`gemini-helium`），thinking 等级从 `minimal` 到 `xhigh`。Hydrogen、Neon 和 Carbon 现在像 Google 命名那样不带 4（`Gemini Hydrogen`）；它们的 ID 不变
+- 给 `google-generative-ai` 和 `google-vertex` 模型的 compat 添加了 `thinkingConfig`（`"level"` 或 `"budget"`）和 `requiresToolCallId`。内置目录根据 models.dev 的 thinking 等级和模型 ID，为这些 API 的每个模型设置它们和 `supportsStrictMode`，而不是由 API 代码仅凭模型 ID 猜测。没有它们时，仍像以前一样由模型 ID 决定；对 ID 中没有版本的 Gemini 3+ 模型，在 `models.json` 中设置它们
+- 给为当前账号推荐默认模型的 Provider 添加了可选的 `Provider.getDefaultModelId()`。动态 Provider 可以在刷新模型目录时更新推荐
+- 给 `anthropic` Provider 添加了 Claude Opus 5.6（`claude-opus-5-6`）和 Claude Sonnet 5.6（`claude-sonnet-5-6`），effort 等级从 `low` 到 `max`，支持逐消息变更 effort 以及会话中途变更系统 prompt 和工具，与 Claude 5.5 相同。Sonnet 5.6 在 models.dev 列出之前就已定义在目录中
+
+变更
+
+- OAuth 登录落地页跟随系统的浅色或深色外观（原为仅深色），ChatGPT 登录页面像其他登录一样显示 "Signed in to ChatGPT"
+
+修复
+
+- 修复 `strict: "prefer"` 工具的 schema 含 JSON Schema 之外关键字（如 OpenAPI 的 `nullable`）时 Claude Opus 5.6 和 Sonnet 5.6 拒绝整个请求的问题：Anthropic 和 Bedrock 适配器以非 strict 发送这类工具并重试，与 Claude 的 strict 工具限制相同
+- 修复 Claude 5.6 及以后版本的 `schema_enforcement_failed` stop reason 以 "Unhandled stop reason" 失败的问题：它是可重试错误，会话的 `strict: "prefer"` 工具从下一个请求起以非 strict 发送
+- 修复 Radius 凭证被发送到非签发它的另一个网关的问题（例如 `PI_RADIUS_GATEWAY` 改变之后）：刷新、请求认证和目录刷新在发送任何内容前以 "Sign in to Radius again" 拒绝这类凭证。没有该字段的旧凭证仍像以前一样工作，并在下次刷新时获得它
+- 修复另一个网关的缓存 Radius 目录被恢复的问题，这可能会把配置网关的 bearer 发送到该目录的 `baseUrl`：目录与其网关一起存储，只恢复配置的网关的目录。没有网关时缓存的目录（旧目录，包括 pre-ModelsStore 凭证携带的 `gatewayConfig`）会被丢弃并重新获取
+- 修复 `Models.checkAuth()` 和 `getAvailable()` 可能刷新过期 OAuth Token 的问题，检查绝不应这样做：对于同时有 API key 和 OAuth 的 Provider，检查会第二次读取凭证，并可能找到第一次读取后写入的 OAuth 凭证（[#11692](https://github.com/earendil-works/pi/issues/11692)）
+- 修复 ID 中没有版本的 Gemini 模型（`gemini-helium`、`gemini-pro-latest`、`gemini-robotics-er-2-preview`）在 `google` 和 `google-vertex` 上得到 Token 预算而不是 thinking 等级、没有 tool call ID 且没有 strict 工具的问题；`gemini-flash-latest` 和 `gemini-flash-lite-latest` 也缺少 tool call ID 和 strict 工具
+- 修复 `gemini-flash-latest` 和 `gemini-flash-lite-latest` 采用它们曾经指向的模型（`gemini-3.5-flash`、`gemini-3.1-flash-lite`）的 thinking 等级和价格的问题：`gemini-flash-latest` 提供了 Google 拒绝的 `minimal`，两者的价格也错了（`gemini-flash-latest` 为 $1.50/$9 而不是 $0.75/$3.75 每百万 Token）。这些别名现在使用它们自己的 models.dev 条目
+
+</details>
+
+<details>
+<summary><strong>Pi Agent</strong></summary>
+
+新增
+
+- `AgentLoopConfig.missingToolError`（也在 `Agent` 和 `runToolCall()` 的选项上）：调用循环没有的工具时的错误文本，而不是 `Tool <name> not found`，这样应用可以说明这类工具在哪里
+
+</details>
+
+<details>
+<summary><strong>Pi TUI</strong></summary>
+
+不兼容变更
+
+- `Spacer.render()` 返回 `readonly string[]`，一个数组跨帧复用。把它的结果赋给 `string[]` 或修改它的代码需要先复制它（[#13060](https://github.com/earendil-works/pi/pull/13060)）
+
+新增
+
+- `AutocompleteItem.trigger`：条目 `value` 开头中仅用于打开补全的字符。`Editor` 在应用条目时从文本中移除它们，并在光标停留在插入的 Token 中时把它们放回传给 Provider 的行里，这样可以在那里继续补全。`CombinedAutocompleteProvider` 在 `@` 文件条目上设置它（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- 添加了 `MarkdownTheme.resolveLink`，用于把链接 href 映射到终端可以打开的 URL，以及 `MarkdownTheme.showLinkUrls`，用于在可点击链接旁打印链接目标
+
+变更
+
+- 编辑器中的 `@` 文件补全把选中的文件和目录作为普通路径插入，不带 `@`：模型会把 `@` 复制到工具路径中。目录之后，光标停留在该路径中时搜索继续在目录内进行。作为名称一部分的 `@` 保留（`@types/global.d.ts`）。在 prompt 开头会被读作命令的路径写作路径：`./!date`、`"/export"`（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- href 不是 http、https、mailto 或 file URL（或未被 `resolveLink` 解析）的 Markdown 链接现在渲染为纯文本后跟目标，而不是失效的可点击链接
+- `Box` 不再每次渲染都调用背景函数来检测背景变化：它在 `setBgFn()`（也含同一个函数）、`invalidate()`，或 children、宽度、padding 变化后重新绘制。输出会自行变化的背景函数（例如读取当前主题的）需要 `invalidate()`，pi 在主题变化时调用它（[#13061](https://github.com/earendil-works/pi/pull/13061)）
+
+修复
+
+- 修复补全列表过时时接受补全项（在刷新的列表到达前打了键）会替换错误文本范围的问题：条目现在按原样替换 Token，且光标离开 Token 时列表不带变化地关闭（[#12758](https://github.com/earendil-works/pi/issues/12758)）
+- 修复长会话记录在消息流式输出时占满一个核心的问题：内容变化的帧现在等待最近五个此类帧中位成本的两倍（至少 16 ms，最多 100 ms），因此渲染最多约占半个核心。滚动、选择和其他视图变化仍按最小间隔渲染。向 4500 条目的会话流式输出 30 KB 回答消耗 19 秒 CPU，而不是 30 秒（[#7730](https://github.com/earendil-works/pi/issues/7730)，[#9549](https://github.com/earendil-works/pi/issues/9549)，[#13053](https://github.com/earendil-works/pi/pull/13053)）
+- 修复长文本下 `Editor` 中光标移动和打字慢的问题：每次按键都会把整段文本换行最多四次。光标移动和渲染现在共用一份布局，只重新换行发生变化的行，渲染只构建可见行。在 1000 行的 prompt 中按上键 0.5 ms 而不是 365 ms，打字 0.8 ms 而不是 92 ms（[#8029](https://github.com/earendil-works/pi/issues/8029)，[#13054](https://github.com/earendil-works/pi/pull/13054)）
+- 修复 `Editor` 和 `Input` 的撤销历史无限增长的问题：每个撤销步骤持有文本的完整副本，因此在大 prompt 中输入会持续添加副本。历史现在保留最近 1000 步。在 180 KB 的 prompt 中输入 3000 个词约占用 200 MB，而不是 580 MB（[#13059](https://github.com/earendil-works/pi/pull/13059)）
+- 修复长会话记录每一帧都为未变组件做工作的问题：children 未变的容器不分配任何东西，返回新但相等的行的子组件从下一帧起再次按身份比较，`Spacer` 返回同一个数组。4500 条目会话的流式帧约 12 ms 而不是 20 ms，流式输出期间的峰值内存从约 1 GB 降到 500-700 MB（[#13060](https://github.com/earendil-works/pi/pull/13060)）
+- 修复每个 `Box` 每一帧都构建背景采样字符串的问题：在带数千工具行的长会话记录上，这约占消息流式输出时所有分配的 12%（[#13061](https://github.com/earendil-works/pi/pull/13061)）
+- 修复嵌套容器在每一层复制所有行的问题：另一个容器中的普通 `Container` 只由最外层连接一次。在全屏中，长会话记录的流式帧复制会话记录一次而不是两次（[#13064](https://github.com/earendil-works/pi/pull/13064)）
+- 修复 `visibleWidth` 在长会话记录的一帧再次轮到非 ASCII 行之前忘记其宽度的问题：缓存从 512 行改为 4096 行（[#7196](https://github.com/earendil-works/pi/issues/7196)，[#13078](https://github.com/earendil-works/pi/pull/13078)）
+- 修复模糊搜索在“模型词+版本”时排序错误的问题：`opus55`、`55opus` 和 `opus5` 在 Claude Opus 5.5 之前找到 Claude Sonnet 5.5，因为 "opus" 的字母取自 "anthropic" 和 "claude"。查询开头的一串字母或数字现在也在其每次出现处对齐，并且当交换后的查询（`55opus` 作为 `opus55`）得分更高时就使用它，而不只在查询不匹配时才用
+- 修复终端宽度变化时全屏丢失滚动位置的问题：内容是 `Container` 的 `ScrollView` 通过子节点在树中的位置以及上方可见文本，把顶部文本保持在视野中，而不是保留一个换行后指向其他内容的行索引。来回调整大小会回到同一行（[#13255](https://github.com/earendil-works/pi/issues/13255)）
+
+</details>
+
 ## v1.10.0（2026-12-11）
 
 <details>
